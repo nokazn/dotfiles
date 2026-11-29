@@ -61,8 +61,4 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Build
-        # TODO: ignore exit status because this step is flaky in macOS
-        run: |
-          make apply/darwin || \
-            echo '❌ build-darwin job has failed.' >> $GITHUB_STEP_SUMMARY && \
-            echo '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}' >> $GITHUB_STEP_SUMMARY
+        run: make apply/darwin
