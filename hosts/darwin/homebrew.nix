@@ -4,6 +4,7 @@
   casks = [
     "alfred"
     "battery"
+    "claude"
     "clipy"
     "docker-desktop"
     "firefox"
