@@ -1,14 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildArchiveDirectory,
+  classifyAgentsEntry,
   convertToEditablePath,
+  extractDocumentHeader,
   extractLinks,
   extractReferences,
   extractSessionWorkingDirectory,
+  extractWorkspaceSkillName,
   findIndexProblems,
+  parseDatedName,
   parseFrontmatter,
   parseIndex,
   resolveEncodedPath,
+  resolveMirroredProjectPath,
 } from "./lib.ts";
 
 const home = "/Users/someone";
@@ -157,6 +162,68 @@ describe("convertToEditablePath", () => {
   test("returns null when the dotfiles source does not exist", () => {
     expect(
       convertToEditablePath({ path: "/Users/someone/.config/x", realPath: "/nix/store/abc-x", home, exists }),
+    ).toBeNull();
+  });
+});
+
+describe("parseDatedName", () => {
+  test("reads the date and description", () => {
+    expect(parseDatedName("20261008_idor_audit")).toEqual({ date: "2026-10-08", description: "idor_audit" });
+  });
+
+  test("returns null without the date prefix or with an impossible date", () => {
+    expect(parseDatedName("image_compare")).toBeNull();
+    expect(parseDatedName("20261340_typo.md")).toBeNull();
+  });
+});
+
+describe("classifyAgentsEntry", () => {
+  test("treats a skill-creator workspace as a workspace even when it is dated", () => {
+    expect(
+      classifyAgentsEntry({ name: "20261111_me-x-workspace", isDirectory: true, childNames: ["evals", "iteration-1"] }),
+    ).toBe("workspace");
+  });
+
+  test("treats dated files and directories as documents", () => {
+    expect(classifyAgentsEntry({ name: "20261005_notes.md", isDirectory: false, childNames: [] })).toBe("document");
+    expect(classifyAgentsEntry({ name: "20261008_audit", isDirectory: true, childNames: ["README.md"] })).toBe("document");
+  });
+
+  test("treats a workspace-named directory without iterations as a plain directory", () => {
+    expect(classifyAgentsEntry({ name: "my-workspace", isDirectory: true, childNames: ["notes"] })).toBe("directory");
+    expect(classifyAgentsEntry({ name: "image.png", isDirectory: false, childNames: [] })).toBe("file");
+  });
+});
+
+describe("extractWorkspaceSkillName", () => {
+  test("drops the date prefix and the workspace suffix", () => {
+    expect(extractWorkspaceSkillName("20261111_me-memory-inventory-workspace")).toBe("me-memory-inventory");
+    expect(extractWorkspaceSkillName("me-disk-cleanup-workspace")).toBe("me-disk-cleanup");
+  });
+});
+
+describe("extractDocumentHeader", () => {
+  test("returns the first lines after leading blanks", () => {
+    const text = `\n# Title\n\nPR: #1 (done)\n${"line\n".repeat(20)}`;
+    expect(extractDocumentHeader(text).split("\n")).toEqual(["# Title", "", "PR: #1 (done)", ...Array(7).fill("line")]);
+  });
+});
+
+describe("resolveMirroredProjectPath", () => {
+  const isDirectory = (path: string) => ["/Users/someone/work", "/Users/someone/work/app"].includes(path);
+
+  test("returns the deepest existing directory the document mirrors", () => {
+    expect(resolveMirroredProjectPath("/Users/someone/.agents/work/app/20260101_x.md", home, isDirectory)).toBe(
+      "/Users/someone/work/app",
+    );
+    expect(resolveMirroredProjectPath("/Users/someone/.agents/work/20260101_x.md", home, isDirectory)).toBe(
+      "/Users/someone/work",
+    );
+  });
+
+  test("returns null for a location a skill designated", () => {
+    expect(
+      resolveMirroredProjectPath("/Users/someone/.agents/some-skill/T1/20260101_x.md", home, isDirectory),
     ).toBeNull();
   });
 });

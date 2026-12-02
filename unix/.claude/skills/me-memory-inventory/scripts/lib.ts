@@ -198,3 +198,78 @@ export function convertToEditablePath(input: {
   const source = join(home, "dotfiles", "unix", path.slice(home.length + 1));
   return exists(source) ? source : null;
 }
+
+export type DatedName = {
+  date: string;
+  description: string;
+};
+
+export type AgentsEntryKind = "document" | "workspace" | "directory" | "file";
+
+const DATED_NAME_PATTERN = /^(\d{4})(\d{2})(\d{2})_(.+)$/;
+const WORKSPACE_SUFFIX = "-workspace";
+const ITERATION_DIRECTORY_PATTERN = /^iteration-\d+$/;
+const DOCUMENT_HEADER_LINE_COUNT = 10;
+
+/** グローバルルールのファイル名 `YYYYmmdd_<description>` に合うものだけを日付つきとみなす */
+export function parseDatedName(name: string): DatedName | null {
+  const match = DATED_NAME_PATTERN.exec(name);
+  if (match === null) {
+    return null;
+  }
+  const [, year = "", month = "", day = "", description = ""] = match;
+  const date = `${year}-${month}-${day}`;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date ? null : { date, description };
+}
+
+/**
+ * skill-creator の評価用ワークスペースは `<skill>-workspace/iteration-N/` の形で作られる。
+ * 日付つきの名前で置かれることもあるので、文書より先に判定する。
+ */
+export function classifyAgentsEntry(entry: {
+  name: string;
+  isDirectory: boolean;
+  childNames: readonly string[];
+}): AgentsEntryKind {
+  const { name, isDirectory, childNames } = entry;
+  if (
+    isDirectory &&
+    name.endsWith(WORKSPACE_SUFFIX) &&
+    childNames.some((child) => ITERATION_DIRECTORY_PATTERN.test(child))
+  ) {
+    return "workspace";
+  }
+  if (parseDatedName(name) !== null) {
+    return "document";
+  }
+  return isDirectory ? "directory" : "file";
+}
+
+export function extractWorkspaceSkillName(name: string): string {
+  return name.replace(/^\d{8}_/, "").slice(0, -WORKSPACE_SUFFIX.length);
+}
+
+export function isIterationDirectory(name: string): boolean {
+  return ITERATION_DIRECTORY_PATTERN.test(name);
+}
+
+/** グローバルルールで文書の冒頭に関連ブランチ・PR・チケットと状態を書くことになっているので、冒頭だけで判定できるようにする */
+export function extractDocumentHeader(text: string): string {
+  return text.replace(/\r\n/g, "\n").trimStart().split("\n").slice(0, DOCUMENT_HEADER_LINE_COUNT).join("\n").trimEnd();
+}
+
+/** `~/.agents/<ホームからの相対パス2階層>` の対応を逆にたどる */
+export function resolveMirroredProjectPath(
+  documentPath: string,
+  home: string,
+  isDirectory: (path: string) => boolean,
+): string | null {
+  const agentsRoot = join(home, ".agents");
+  if (!documentPath.startsWith(`${agentsRoot}/`)) {
+    return null;
+  }
+  const levels = documentPath.slice(agentsRoot.length + 1).split("/").slice(0, -1).slice(0, 2);
+  const candidates = levels.map((_, index) => join(home, ...levels.slice(0, levels.length - index)));
+  return candidates.find((candidate) => candidate !== home && isDirectory(candidate)) ?? null;
+}
