@@ -5,7 +5,6 @@
     "alfred"
     "battery"
     "clipy"
-    "docker-desktop"
     "firefox"
     "google-chrome"
     "google-japanese-ime"
