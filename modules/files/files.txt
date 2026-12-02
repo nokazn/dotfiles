@@ -15,7 +15,9 @@
 .claude/skills/me-git-commits
 .claude/skills/me-git-worktree-cleanup
 .claude/skills/me-keep-ai-doc-up-to-date
+.claude/skills/me-review-fix-loop
 .claude/skills/me-shell-script
+.claude/skills/me-tdd-loop
 .config/bat/config
 .config/broot/conf.hjson
 .config/Code/User/keybindings.json
