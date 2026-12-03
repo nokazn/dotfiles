@@ -26,7 +26,7 @@ let
       onChange = file:
         (lib.optionalString
           (!meta.isCi)
-          (if pkgs.stdenv.isDarwin then
+          (if pkgs.stdenv.hostPlatform.isDarwin then
             ''
               /usr/bin/sudo /bin/chmod -h +w '${file}'
             ''

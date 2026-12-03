@@ -32,7 +32,7 @@ lib.attrValues {
     let
       libiconv =
         # `LD_LIBRARY_PATH`と`LIBRARY_PATH`を設定する必要がある
-        if stdenv.isDarwin then pkgs.darwin.libiconv else pkgs.libiconv;
+        if stdenv.hostPlatform.isDarwin then pkgs.darwin.libiconv else pkgs.libiconv;
     in
     [
       cargo-cache
