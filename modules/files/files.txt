@@ -6,6 +6,7 @@
 .claude/settings.json
 .claude/scripts/status-line.sh
 .claude/hooks/notify.sh
+.claude/rules/javascript-typescript.md
 .claude/skills/me-cleanup
 .claude/skills/me-css-guidelines
 .claude/skills/me-disk-cleanup
