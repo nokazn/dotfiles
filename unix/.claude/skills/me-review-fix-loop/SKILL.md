@@ -21,7 +21,7 @@ description: 自分の変更を、実装の文脈を持たない別のエージ�
 
 `mcp__ccd_session__start_session` が使えるか（ロード済み、または deferred tool に出ているか）で起動方法を変える。
 
-- **使える（Desktop）**: 別セッションとして起動する。`initiation: "user_asked"`、`context: "fresh"`、`use_worktree: false`（読むだけなので同じチェックアウトを共有する）、`name` は `review-r<ラウンド番号>`。通知を待って結果を受け取る。
+- **使える（Desktop）**: 別セッションとして起動する。`initiation: "user_asked"`、`context: "fresh"`、`use_worktree: false`（読むだけなので同じチェックアウトを共有する）、`name` は `review-r<ラウンド番号>`。対象のリポジトリがこのセッションのフォルダと違うなら、`cwd` にそのパスを渡す。ただし自動で続いたターン（前のレビュー役のターン終了の通知で始まるターン）からは別のフォルダにセッションを起動できないので、そのときは次のラウンドに進んでよいかユーザーに聞き、返事のターンで起動する。通知を待って結果を受け取る。
 - **使えない（CLI など）**: `Agent` ツールで `general-purpose` の subagent を新しく起動する。前のラウンドの subagent に `SendMessage` で続きを頼まない。
 
 レビュー役への依頼には、次を入れる。
