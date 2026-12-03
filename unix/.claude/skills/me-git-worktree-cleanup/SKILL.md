@@ -1,0 +1,58 @@
+---
+name: me-git-worktree-cleanup
+description: git worktree のうち、ブランチがマージ済みのものを安全に削除する。マージ判定は default branch の祖先かどうかに加えて PR の状態でも行い（squash merge 対応）、未コミットの変更や未 push のコミットがある worktree は残して報告する。「マージ済みの worktree を消して」「worktree を掃除して」「使い終わった worktree を整理して」と頼まれたとき、ディスク掃除の一環で worktree を減らしたいときに使う。
+---
+
+# git-worktree-cleanup
+
+ブランチがマージ済みで、消しても何も失われない worktree だけを削除する。
+この skill を呼んだこと自体が、条件を満たす worktree の削除の指示になる。条件を満たさないものは消さずに報告へ回す。
+
+## 一覧
+
+```bash
+git fetch origin --prune
+git worktree list --porcelain
+```
+
+main worktree（先頭のエントリ）と、default branch・`qa` などの長寿命ブランチを checkout している worktree は対象外。
+ループで path を受ける変数に `path` は使わない（zsh では `PATH` と連動していて、コマンドが見つからなくなる）。
+
+## 判定
+
+各 worktree について次を調べ、**マージ済み** かつ **失うものがない** ものだけを削除対象にする。
+
+マージ済み（どちらか）:
+
+- `git merge-base --is-ancestor <branch> origin/<default>` が真
+- `gh pr list --head <branch> --state merged --json number,baseRefName,headRefOid` で、`headRefOid` がブランチの先頭と一致する PR がある
+  - squash merge や、release train のような中間ブランチへのマージは祖先判定で拾えないため、PR の状態を正とする
+  - 先頭が一致しないときは、マージ後にコミットが積まれている。マージ先（`origin/<baseRefName>`）の祖先でなければ対象外
+
+失うものがない:
+
+- `git -C <worktree> status --porcelain` で追跡済みファイルの変更（`??` 以外の行）がない
+- 未追跡ファイル（`??` のみ）があるときは消さず、ファイル名を挙げて報告する
+- ブランチのコミットが、マージ先か `origin/<branch>` のどちらかにすべて含まれている
+
+## 削除
+
+```bash
+git worktree remove <worktree>
+```
+
+- `git worktree prune` / `git gc` は実行しない。他の worktree のパスが見えない環境で走ると、生きている worktree の登録まで消える
+- `remove` がサブモジュールを理由に拒否したときだけ、上の判定を満たしていることを再確認してから `-f` を付ける
+- ローカルブランチは消さない。消すかどうかは報告のあとでユーザーに聞く
+
+## 報告
+
+```
+## 削除した worktree
+| worktree | ブランチ | 根拠 |
+|---|---|---|
+| <path> | <branch> | #<PR> merged → <base> / origin/<default> の祖先 |
+
+## 残した worktree
+- <path>（<branch>）— 未マージ（#<PR> open）/ 追跡済みファイルの変更あり / 未追跡ファイルあり: <files> / 未 push のコミットあり
+```

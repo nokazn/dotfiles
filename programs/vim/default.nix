@@ -32,7 +32,7 @@ in
   packageConfigurable = pkgs.vim;
   plugins = with pkgs.vimPlugins; [
     nerdtree
-    gitgutter
+    vim-gitgutter
   ] ++ customVimPlugins;
   extraConfig =
     let

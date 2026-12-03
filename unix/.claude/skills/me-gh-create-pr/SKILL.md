@@ -1,6 +1,6 @@
 ---
 name: me-gh-create-pr
-description: Use when the user wants to open a GitHub pull request with `gh pr create`. Inspects the repository for a PR template under `.github/` and follows it when present; otherwise falls back to a Japanese default template (やったこと / やらないこと / Why・背景 / Before/After / 確認URL / 確認方法 / 観点 / 補足). Keeps each section concise instead of explanatory. For UI changes, captures before/after screenshots and attaches them side by side with `gh --attach`; when verification needs specific data, includes the SQL or scripts to prepare it in a collapsed details block.
+description: Use when the user wants to open a GitHub pull request with `gh pr create`. Always runs `/code-review --fix` on the diff in a fresh-context agent before creating or updating the PR. Inspects the repository for a PR template under `.github/` and follows it when present; otherwise falls back to a Japanese default template (やったこと / やらないこと / Why・背景 / Before/After / 確認URL / 確認方法 / 観点 / 補足). Keeps each section concise instead of explanatory. For UI changes, captures before/after screenshots and attaches them side by side with `gh --attach`; when verification needs specific data, includes the SQL or scripts to prepare it in a collapsed details block.
 ---
 
 # gh-create-pr
@@ -166,9 +166,9 @@ AI エージェントで開発した PR では、どの選択が人間の意図�
 - 実在の個人情報・認証情報・本番の ID は入れない。値はダミーにするか、抽出クエリで取得させる。
 - `<summary>` の後とコードブロックの前後には空行を入れる。空行がないと GitHub 上でコードブロックとして表示されない。
 
-### 4. セルフレビュー（任意）
+### 4. セルフレビュー（必須）
 
-ユーザーが望んだときだけ実施する。実装した側の思い込みを引き継がないよう、この会話のコンテキストを持たない別のエージェントに、base との差分に対して `/code-review --fix` を実行させる。
+PR の作成・更新前に必ず実施し、省略しない。実装した側の思い込みを引き継がないよう、この会話のコンテキストを持たない別のエージェントに、base との差分に対して `/code-review --fix` を実行させる。
 
 - 修正はユーザーに見せ、`me-git-commits` でコミットする。
 - `must` / `should` 相当の指摘が残らなくなるまで繰り返す。3回繰り返しても残るときは、ユーザーに報告して判断を仰ぐ。

@@ -14,7 +14,7 @@ in
     package =
       if meta.isWsl then
         pkgs.pinentry-curses
-      else if pkgs.stdenv.isLinux then
+      else if pkgs.stdenv.hostPlatform.isLinux then
         pkgs.pinentry-qt
       else
         null;

@@ -13,6 +13,10 @@ let
   npmPackages = builtins.attrValues (import ../modules/node/npm.nix { inherit pkgs; });
 in
 {
+  imports = [
+    ../modules/services/colima.nix
+  ];
+
   home = {
     # This value determines the Home Manager release that your
     # configuration is compatible with. This helps avoid breakage

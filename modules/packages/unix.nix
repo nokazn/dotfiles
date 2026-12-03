@@ -8,6 +8,6 @@ with pkgs; [
   rsync
   unzip
   zip
-] ++ lib.optionals stdenv.isLinux [
+] ++ lib.optionals stdenv.hostPlatform.isLinux [
   unixtools.column
 ]
