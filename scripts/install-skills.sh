@@ -7,11 +7,9 @@ skills add obra/superpowers -g -y
 echo "Installing skill-creator from anthropics/skills..."
 skills add anthropics/skills -g -y --skill skill-creator
 
-echo "Installing playwright, figma skills from openai/skills..."
+echo "Installing playwright skills from openai/skills..."
 skills add openai/skills -g -y --skill \
-    playwright-interactive screenshot playwright \
-    figma figma-code-connect-components figma-create-design-system-rules figma-create-new-file \
-    figma-generate-design figma-generate-library figma-implement-design figma-use
+    playwright-interactive screenshot playwright
 
 echo "Installing find-skills from vercel-labs/skills..."
 skills add vercel-labs/skills -g -y --skill find-skills
