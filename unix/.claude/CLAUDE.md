@@ -1,7 +1,3 @@
-# Agent guidelines
-
-- Code should document How, test code should document What, commit logs should document Why, and code comments should document Why not (do not add comments explaining what or how the code does things)
-
 ## Communication
 
 - Reply to the user in Japanese.
@@ -25,6 +21,14 @@
   - open questions: <unresolved issues or items awaiting the user's confirmation>
   - pending tasks: <tasks not yet done>
   ```
+
+## Workflows
+
+- **Session start**: Before beginning new work, verify current branch (`git branch --show-current`) matches intended work. If on an unexpected branch, report to user and confirm whether to switch or create a new branch.
+- Keep documentation up to date with code changes
+- Actively delegate self-contained work to subagents to keep the main context small — investigation across many files, independent tasks that can run in parallel, and verification.
+  - Do NOT use subagents for open-ended tasks. Instead, **continue open-ended tasks in the main context**
+  - Run subagents in parallel when tasks are parallelizable
 
 ## Research
 
@@ -58,6 +62,8 @@
 
 ## Implementation
 
+- Code should document How, test code should document What, commit logs should document Why, and code comments should document Why not (do not add comments explaining what or how the code does things)
+
 ### Source comments
 
 - Only comment when background or context is genuinely needed for a future reader; otherwise express it through code, naming, constraints, or modularization in one line as possible
@@ -90,15 +96,7 @@ This applies to bugs only, not to design, performance, or readability feedback.
 
 When receiving review feedback, verify each point technically before acting on it, and push back on incorrect suggestions instead of agreeing performatively.
 
-## Workflows
-
-- **Session start**: Before beginning new work, verify current branch (`git branch --show-current`) matches intended work. If on an unexpected branch, report to user and confirm whether to switch or create a new branch.
-- Keep documentation up to date with code changes
-- Actively delegate self-contained work to subagents to keep the main context small — investigation across many files, independent tasks that can run in parallel, and verification.
-  - Do NOT use subagents for open-ended tasks. Instead, **continue open-ended tasks in the main context**
-  - Run subagents in parallel when tasks are parallelizable
-
-### Git Workflows
+## Git Workflows
 
 - Commit at each logical checkpoint without asking, following the `/me-git-commits` skill. If on the default branch, create a branch first.
 - Push to your own feature branches without asking. Confirm with the user before pushing to the default or a protected branch, force-pushing, or creating a PR.
@@ -111,7 +109,7 @@ When receiving review feedback, verify each point technically before acting on i
   - When the work is complete, ask the user before removing the worktrees and temporary files created for it.
     - If `git worktree remove` refuses because the worktree contains submodules, `git worktree remove -f` is allowed once the branch is pushed to the remote and `git status --porcelain` is empty — `-f` also discards uncommitted changes.
 
-### Store documents under `~/.agents/` directory
+## Store documents under `~/.agents/` directory
 
 - Under `~/.agents`, use 2 levels of directories based on the working directory path relative to the home directory. File format: `YYYYmmdd_<description>.md`.
   - e.g. When running an agent under `~/private/app` and storing documents, use `~/.agents/private/app/20260101_something.md`.
