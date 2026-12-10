@@ -17,7 +17,7 @@ git fetch origin --prune
 git worktree list --porcelain
 ```
 
-main worktree（先頭のエントリ）と、default branch・`qa` などの長寿命ブランチを checkout している worktree は対象外。
+main worktree（先頭のエントリ）と、default branch・`qa` などの長寿命ブランチを checkout している worktree、detached HEAD の worktree は対象外。
 ループで path を受ける変数に `path` は使わない（zsh では `PATH` と連動していて、コマンドが見つからなくなる）。
 
 ## 判定
@@ -38,11 +38,13 @@ main worktree（先頭のエントリ）と、default branch・`qa` などの長
 
 失うものがない:
 
-- `git -C <worktree> status --porcelain` で追跡済みファイルの変更（`??` 以外の行）がない
+- `git -C <worktree> status --porcelain`（`--ignored` なし）で追跡済みファイルの変更（`??` 以外の行）がない
 - 未追跡ファイル（`??` のみ）があるときは消さず、ファイル名を挙げて報告する
 - ブランチのコミットが、マージ先か `origin/<branch>` のどちらかにすべて含まれている
-- `--push` で未マージのものを消すときは、`git -C <worktree> status --porcelain --ignored` の `!!` にある `.env*` のうち、main worktree の同じパスにないものがあれば消さずに報告する
-  - main worktree からコピーした `.env.local` などはどの worktree にもあるので、それだけで止めると何も消せない。中身は読まずに、パスの有無だけで判断する
+- `--push` で未マージのものを消すときは、ignore されたローカル設定も確かめる。`git worktree remove` は ignore されたファイルを確認なしで消すため
+  - `git -C <worktree> ls-files --others --ignored --exclude-standard --directory` のうち、ベース名が `.env*` か `*.local*` のファイル
+  - main worktree の同じパスにあり、`cmp -s` で同じなら消してよい。main からコピーしただけの `.env.local` はどの worktree にもあるため
+  - main にない、中身が違う、または `cmp` を実行できない（権限で拒否されるなど）ときは消さずに報告する。中身は出力しない
 
 ## 削除
 
@@ -52,6 +54,7 @@ git worktree remove <worktree>
 
 - `git worktree prune` / `git gc` は実行しない。他の worktree のパスが見えない環境で走ると、生きている worktree の登録まで消える
 - `remove` がサブモジュールを理由に拒否したときだけ、上の判定を満たしていることを再確認してから `-f` を付ける
+  - `--push` で未マージのものは、`-f` の前に各サブモジュールの HEAD がそのリモートに含まれているかも確かめる（`git -C <worktree> submodule foreach 'git branch -r --contains HEAD | grep -q .'` が成功する）。`-f` はサブモジュールの未 push のコミットも消す
 - ローカルブランチは消さない。消すかどうかは報告のあとでユーザーに聞く。`--push` で消した未マージのブランチは作業中なので、削除の候補に含めない
 
 ## 報告
@@ -60,7 +63,7 @@ git worktree remove <worktree>
 ## 削除した worktree
 | worktree | ブランチ | 根拠 |
 |---|---|---|
-| <path> | <branch> | #<PR> merged → <base> / origin/<default> の祖先 / origin/<branch> に反映済み（#<PR> open） |
+| <path> | <branch> | #<PR> merged → <base> / origin/<default> の祖先 / origin/<branch> に反映済み（未マージ） |
 
 ## 残した worktree
 - <path>（<branch>）— 未マージ（#<PR> open）/ 追跡済みファイルの変更あり / 未追跡ファイルあり: <files> / 未 push のコミットあり / ignore されたローカル設定あり: <files>
