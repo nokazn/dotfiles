@@ -6,6 +6,10 @@
     "defaultMode": "auto",
     "allow": ["Bash(gh pr diff:*)"]
   },
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true
+  },
   "hooks": {
     "PreToolUse": [],
     "PostToolUse": [],
