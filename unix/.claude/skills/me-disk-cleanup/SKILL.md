@@ -85,20 +85,20 @@ For things whose contents may or may not be needed, such as local DB data, only 
 Do not paste the TSV as is; summarize it as a table of total sizes per category.
 
 ```
-| Category | Size | Contents |
+| カテゴリ | サイズ | 内容 |
 |---|---|---|
 | docker-build-cache | 10.1G | build cache |
-| docker-image | 7.2G (10 images) | images not used by any container |
+| docker-image | 7.2G（10個） | どのコンテナにも使われていないイメージ |
 | yarn | 5.2G | ~/.yarn/berry/cache |
-| tmp | 23M (97 entries) | tmp entries not modified for 1 day or more |
+| tmp | 23M（97件） | 1日以上更新のない tmp のエントリ |
 ```
 
-- Sort by size, largest first, and group 0 or few-KB items under "Other".
+- Sort by size, largest first, and group 0 or few-KB items under 「その他」.
 - For the contents of `tmp`, naming a few of the large ones is enough. Do not list 0K entries even if there are many.
 - Show `tmp-review` and `tmp-large` separately from the table, one item at a time with path, size and note (`git-dirty:<repo>`, etc.), and ask whether to delete each. If a git note is attached, look at the contents with `git -C <repo> status -s` or similar, and state concretely what would be lost.
-- `go-mod`, `docker-image` and `nix` have a large impact once deleted, so mention it briefly in the table's "Contents" or in a note. For `docker-image`, check which tagged images would be deleted with `docker images` and list the main ones.
-- The size of nix cannot be measured in advance, so write "unknown".
-- Show survey separately from the deletion candidate table, as "Large items not eligible for deletion", largest first.
+- `go-mod`, `docker-image` and `nix` have a large impact once deleted, so mention it briefly in the table's 「内容」 column or in a note. For `docker-image`, check which tagged images would be deleted with `docker images` and list the main ones.
+- The size of nix cannot be measured in advance, so write 「不明」.
+- Show survey separately from the deletion candidate table, as 「削除対象外だが大きいもの」, largest first.
 
 ## Don'ts
 
