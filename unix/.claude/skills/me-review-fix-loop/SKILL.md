@@ -61,39 +61,36 @@ description: 自分の変更を、実装の文脈を持たない別のエージ�
 
 ## 5. push して Copilot にレビューを頼む
 
-4. で止める条件を満たして終えたときだけ進む。上限や食い違いで終えたときは、push せずに 6. へ進む。
+「4. 止める」の止める条件を満たして終えたときだけ進む。上限や食い違いで終えたときは、push せずに「6. 報告する」へ進む。
 
 ### push する
 
-ブランチを push する。ブランチが default branch や保護ブランチなら、push してよいかユーザーに聞き、OK が出るまで push しない。
+`git push -u origin HEAD` で push する。ブランチが default branch や保護ブランチなら、push してよいかユーザーに聞き、OK が出るまで push しない。
 
 ### 前提を確かめる
 
 以下の `<owner>/<repo>` は `git remote get-url origin` から決め、`gh pr` には `-R <owner>/<repo>` を付ける。remote が SSH の別名（`git@<alias>:<owner>/<repo>`）だと、gh はリポジトリを推定できないためである。
 
-次のどれかに当たるなら、Copilot のループは飛ばして 6. で理由を報告する。
-
-- ブランチに PR がない（`gh pr view <branch> -R <owner>/<repo> --json number` が失敗する）。PR の作成はユーザーの確認が要るので、ここでは作らない。
-- `gh pr edit <PR> -R <owner>/<repo> --add-reviewer "@copilot"` が失敗する（リポジトリで Copilot のコードレビューが使えない、GitHub Enterprise Server など）。エラーをそのまま報告する。
+ブランチに open な PR がない（`gh pr view <branch> -R <owner>/<repo> --json number,state` が失敗するか、`state` が `OPEN` でない）なら、Copilot のループは飛ばして「6. 報告する」で理由を報告する。PR の作成はユーザーの確認が要るので、ここでは作らない。
 
 ### ループを回す
 
-1. `gh pr edit <PR> -R <owner>/<repo> --add-reviewer "@copilot"` でレビューを依頼する。依頼済みでも、push のたびに付け直して再レビューを頼む。
+1. `gh pr edit <PR> -R <owner>/<repo> --add-reviewer "@copilot"` でレビューを依頼する。依頼済みでも、push のたびに付け直して再レビューを頼む。失敗したら（リポジトリで Copilot のコードレビューが使えない、GitHub Enterprise Server など）、ループをやめてエラーをそのまま報告する。
 2. push した commit への Copilot のレビューが付くまで待つ。次を `run_in_background: true` で実行し、終了の通知を待つ。ポーリングの間隔や回数を自分で刻まない。
 
    ```sh
    head=$(git rev-parse HEAD)
    for _ in $(seq 60); do
-     n=$(gh api "repos/<owner>/<repo>/pulls/<PR>/reviews" --jq "[.[] | select(.user.login == \"copilot-pull-request-reviewer[bot]\" and .commit_id == \"$head\")] | length")
-     [ "$n" -gt 0 ] && exit 0
+     ids=$(gh api --paginate "repos/<owner>/<repo>/pulls/<PR>/reviews" --jq ".[] | select(.user.login == \"copilot-pull-request-reviewer[bot]\" and .commit_id == \"$head\") | .id") || exit 2
+     [ -n "$ids" ] && { echo "$ids" | tail -n1; exit 0; }
      sleep 30
    done
    exit 1
    ```
 
-   30分待ってもレビューが付かなければ（終了コード1）、待つのをやめて 6. で報告する。
-3. そのレビューのインラインコメントを `gh api "repos/<owner>/<repo>/pulls/<PR>/reviews/<review_id>/comments"` で取る。0件なら終える。指摘がなくても、Copilot は本文だけのレビューを付ける。
-4. 指摘を 3. と同じ基準で捌く。Copilot は severity を付けないので、直さないと困るものを `important`、そうでないものを `nit` として扱う。直したらチェックを通して commit し、push する。
+   出力がそのレビューの id になる。30分待ってもレビューが付かなければ（終了コード1）、`gh api` が失敗したら（終了コード2）、待つのをやめて「6. 報告する」で報告する。
+3. そのレビューのインラインコメントを `gh api --paginate "repos/<owner>/<repo>/pulls/<PR>/reviews/<review_id>/comments"` で取る。0件なら終える。指摘がなくても、Copilot は本文だけのレビューを付ける。
+4. 指摘を「3. 指摘を捌いて直す」と同じ基準で捌く。Copilot は severity を付けないので、直さないと困るものを `important`、そうでないものを `nit` として扱う。直したらチェックを通して commit し、push する。
 5. 指摘に返信し、直したものは resolve する。手順と扱いは `~/.claude/skills/me-gh-address-pr-comments/SKILL.md` の「コメントのフォーマット」と「返信と resolve の扱い」に従う。Copilot は AI エージェントなので、ユーザーに確認せずに返信してよい。
 6. 直したものがあれば 1. に戻る。直したものがなければ（すべて妥当でないと判断したら）、再レビューを頼んでも同じ指摘が返るだけなので終える。
 
