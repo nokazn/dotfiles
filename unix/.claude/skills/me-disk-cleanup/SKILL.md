@@ -1,108 +1,108 @@
 ---
 name: me-disk-cleanup
-description: macOS / Linux のディスクを掃除する。tmp の古いファイル・巨大ファイル、npm/yarn/pnpm/bun・Go・Rust(cargo)・pip/uv・Homebrew のキャッシュ、Docker の未使用イメージと build cache、Nix の古い世代、Xcode DerivedData、~/Library/Caches や ~/.cache の古いエントリを、サイズを見せて確認を取ってから削除する。削除対象外でも容量を食っているもの（ランタイムの旧バージョン、Docker volume、worktree、ローカル DB のデータなど）を報告する。「ディスクがいっぱい」「容量を空けたい」「何が容量食ってる？」「キャッシュを消したい」「tmp を掃除して」「docker のイメージを消して」「go clean して」「定期掃除」のような依頼や、No space left on device で作業が止まったときに使う。特定のキャッシュ1つだけを消す依頼でも、使用中ファイルや git の作業を巻き込まない判定が入っているのでこのスキルを使う。
+description: Clean up disk space on macOS / Linux. Deletes old and huge files in tmp, caches of npm/yarn/pnpm/bun, Go, Rust (cargo), pip/uv and Homebrew, unused Docker images and build cache, old Nix generations, Xcode DerivedData, and old entries in ~/Library/Caches or ~/.cache, after showing their sizes and getting confirmation. Also reports space hogs that are not deletion targets (old runtime versions, Docker volumes, worktrees, local DB data, etc.). Use for requests like 「ディスクがいっぱい」「容量を空けたい」「何が容量食ってる？」「キャッシュを消したい」「tmp を掃除して」「docker のイメージを消して」「go clean して」「定期掃除」, or when work stops with No space left on device. Use this skill even for a request to delete just one specific cache, because it includes checks that avoid touching in-use files and git work.
 ---
 
 # Disk Cleanup
 
-削除の判定と実行は同梱の `scripts/cleanup.ts` に任せる。
-自分で `rm -rf` や `find -delete` を組み立てると、使用中のソケットや未コミットの clone を消す事故が起きやすいので、スクリプトにない対象を消すときもまずユーザーに確認する。
+Leave deciding what to delete, and deleting it, to the bundled `scripts/cleanup.ts`.
+Building your own `rm -rf` or `find -delete` easily leads to accidents such as deleting in-use sockets or uncommitted clones, so ask the user first even when deleting something the script does not cover.
 
-スクリプトは bun（mise で管理）で動く。`bun` が見つからなければ、`mise install bun` を実行してよいかユーザーに聞く。
+The script runs on bun (managed by mise). If `bun` is not found, ask the user whether you may run `mise install bun`.
 
 ```bash
 SCRIPT=~/.claude/skills/me-disk-cleanup/scripts/cleanup.ts
-"$SCRIPT" categories             # カテゴリと利用可否
-"$SCRIPT" report [category...]   # 削除候補を TSV で出す。何も消さない
-"$SCRIPT" run <category...>      # カテゴリ単位で削除
-"$SCRIPT" delete-tmp <path...>   # tmp 直下のエントリを個別に削除
+"$SCRIPT" categories             # categories and whether each is available
+"$SCRIPT" report [category...]   # print deletion candidates as TSV; deletes nothing
+"$SCRIPT" run <category...>      # delete by category
+"$SCRIPT" delete-tmp <path...>   # delete individual top-level entries under tmp
 ```
 
-report の TSV は `category, size_kb, size, target, note` の5列。
-`$HOME` 全体を du する `survey` の report は1〜3分かかり、それ以外は合わせて数十秒で終わる。
-`report survey` とそれ以外のカテゴリの report を別々の Bash 呼び出しで並列に走らせ、どちらも timeout は 600000 にする。
+The report TSV has 5 columns: `category, size_kb, size, target, note`.
+The `survey` report runs du over all of `$HOME` and takes 1–3 minutes; the other reports finish in a few tens of seconds combined.
+Run `report survey` and the report for the other categories in parallel as separate Bash calls, both with timeout 600000.
 
-## 手順
+## Steps
 
-1. `df -h ~` で空き容量を控える（終わったあと比較する）。
-2. `report` を実行する。ユーザーがカテゴリを指定していればそのカテゴリだけ、指定がなければ全部。
-3. 結果をカテゴリごとに集計して表で見せる（後述）。
-4. 消すカテゴリをユーザーに選んでもらう。ユーザーが最初の依頼でカテゴリを名指ししていれば、それが選択なので改めて聞かずに進めてよい。ただし `tmp-review` と `tmp-large` は、名指しされていても1件ずつ確認する。
-5. `run` / `delete-tmp` を実行し、もう一度 `df -h ~` を取って空いた量を報告する。失敗したカテゴリ（スクリプトが `run failed` を出す）があれば理由と一緒に伝える。
+1. Note the free space with `df -h ~` (to compare afterwards).
+2. Run `report`. If the user specified categories, only those; otherwise all of them.
+3. Aggregate the results per category and show them as a table (see below).
+4. Have the user choose which categories to delete. If the user named categories in the initial request, that is the choice, so proceed without asking again. However, confirm `tmp-review` and `tmp-large` one item at a time even if they were named.
+5. Run `run` / `delete-tmp`, take `df -h ~` again, and report how much space was freed. If any category failed (the script prints `run failed`), report it along with the reason.
 
-依頼の言葉とカテゴリの粒度を合わせる。
-「使ってないイメージ」なら `docker-image` だけで `docker-build-cache` は含めない。
-「go のビルドキャッシュ」なら `go` だけで `go-mod` は含めない。
-「/tmp だけ」なら `CLEANUP_TMP_ROOTS=/tmp` を report と run の両方に付ける（既定では `/tmp`, `/var/tmp`, `$TMPDIR` を走査する）。
-「でかいものがあったら教えて」なら `CLEANUP_TMP_LARGE_KB=102400`（100MB）くらいまで下げて、最近の大きいものも `tmp-large` に出す。
+Match the category granularity to the wording of the request.
+"Unused images" means only `docker-image`, not `docker-build-cache`.
+"Go build cache" means only `go`, not `go-mod`.
+"Only /tmp" means adding `CLEANUP_TMP_ROOTS=/tmp` to both report and run (by default `/tmp`, `/var/tmp` and `$TMPDIR` are scanned).
+"Tell me if there is anything big" means lowering `CLEANUP_TMP_LARGE_KB` to around `102400` (100MB) so that recent large items also show up in `tmp-large`.
 
-## カテゴリ
+## Categories
 
-| category | 対象 | 消すと起きること |
+| category | Target | What happens if deleted |
 |---|---|---|
-| `tmp` | tmp 直下で、配下に1日以内に更新されたファイルがないもの | 基本なし |
-| `tmp-review` | 上の条件を満たすが、未コミット・未 push の git リポジトリや worktree を含むもの | 作業が失われうる。`run tmp` では消えない |
-| `tmp-large` | 1日以内に更新されているが 1GB 以上のもの | 実行中の作業の成果物かもしれない。`run tmp` では消えない |
-| `npm` / `yarn` / `pnpm` / `bun` | パッケージマネージャのキャッシュ（pnpm は参照されていないものだけ） | 次回 install で再ダウンロード |
-| `go` | ビルドキャッシュとテストキャッシュ | 次回ビルドが遅くなる |
-| `go-mod` | モジュールキャッシュ | 全モジュールを再ダウンロード。オフラインだとビルドできなくなる |
-| `cargo` | `~/.cargo` の registry と git checkout | 次回ビルドで再ダウンロード |
-| `docker-image` | どのコンテナ（停止中を含む）にも使われていないイメージ全部。タグ付きも消える | 次回 pull / build が遅くなる |
-| `docker-build-cache` | build cache 全部 | 次回 build が遅くなる |
-| `pip` / `uv` / `brew` | 各キャッシュ（brew は古いバージョンも削除） | 再ダウンロード |
-| `nix` | 7日より古い世代と、どこからも参照されないストアパス | 古い世代へ rollback できなくなる |
-| `xcode` | DerivedData、CoreSimulator のキャッシュ、利用できないシミュレータ | 次回ビルドがフルビルドになる（macOS のみ） |
-| `user-cache` | `~/Library/Caches`（macOS）や `~/.cache`（Linux）直下で、30日間更新がないもの。専用カテゴリがあるキャッシュは除く | アプリが作り直す |
-| `survey` | 削除対象外だが大きいもの（後述）。`run` できない | — |
+| `tmp` | Top-level entries in tmp with no file under them modified within 1 day | Basically nothing |
+| `tmp-review` | Entries that meet the condition above but contain git repositories or worktrees with uncommitted or unpushed work | Work may be lost. Not deleted by `run tmp` |
+| `tmp-large` | Entries modified within 1 day but 1GB or larger | May be output of work in progress. Not deleted by `run tmp` |
+| `npm` / `yarn` / `pnpm` / `bun` | Package manager caches (for pnpm, only unreferenced items) | Re-downloaded on the next install |
+| `go` | Build cache and test cache | The next build is slower |
+| `go-mod` | Module cache | All modules are re-downloaded. Builds fail while offline |
+| `cargo` | registry and git checkouts in `~/.cargo` | Re-downloaded on the next build |
+| `docker-image` | All images not used by any container (including stopped ones). Tagged images are deleted too | The next pull / build is slower |
+| `docker-build-cache` | All build cache | The next build is slower |
+| `pip` / `uv` / `brew` | Each cache (for brew, old versions are deleted too) | Re-downloaded |
+| `nix` | Generations older than 7 days and store paths not referenced from anywhere | You can no longer roll back to old generations |
+| `xcode` | DerivedData, CoreSimulator caches, unavailable simulators | The next build is a full build (macOS only) |
+| `user-cache` | Top-level entries in `~/Library/Caches` (macOS) or `~/.cache` (Linux) not modified for 30 days, excluding caches that have their own category | Apps recreate them |
+| `survey` | Large items that are not deletion targets (see below). Cannot be `run` | — |
 
-`tmp-review` と `tmp-large` は `report tmp` の出力に現れる行の種類で、カテゴリ引数としては指定できない。
+`tmp-review` and `tmp-large` are row kinds that appear in the `report tmp` output; they cannot be passed as category arguments.
 
-閾値は環境変数で変えられる: `CLEANUP_TMP_DAYS`（1）, `CLEANUP_TMP_LARGE_KB`（1048576 = 1GB）, `CLEANUP_CACHE_DAYS`（30）, `CLEANUP_NIX_DAYS`（7）, `CLEANUP_SURVEY_KB`（2097152 = 2GB）。
-ユーザーが「3日より古いもの」「500MB 以上」のように言ったら、環境変数で渡して report からやり直す。
+Thresholds can be changed with environment variables: `CLEANUP_TMP_DAYS` (1), `CLEANUP_TMP_LARGE_KB` (1048576 = 1GB), `CLEANUP_CACHE_DAYS` (30), `CLEANUP_NIX_DAYS` (7), `CLEANUP_SURVEY_KB` (2097152 = 2GB).
+When the user says something like "older than 3 days" or "500MB or more", pass it via environment variables and redo the report.
 
-tmp 系では、隠しファイル、ソケットを含むもの、自分の所有でないもの、プロセスが開いているもの、`claude-*` / `cc-socks` などシステムや Claude Code 自身が使う名前は最初から候補に出ない。
-「10/15 以前のものを消したい」と言われて該当が全部こうした除外対象だった場合は、消さなかった理由をそのまま伝える。
+For tmp, hidden files, entries containing sockets, entries not owned by you, entries opened by a process, and names used by the system or Claude Code itself such as `claude-*` / `cc-socks` never appear as candidates in the first place.
+If the user says "I want to delete everything from before 10/15" and all matching items are such exclusions, tell them as is why nothing was deleted.
 
 ## survey
 
-ユーザーが判断しないと消せないが、容量の大部分を占めていることが多いものを出す。
+Shows items that cannot be deleted without the user's judgment but often take up most of the space.
 
-- 言語ランタイムの複数バージョン（fnm, mise, nvm, proto, volta, rustup, pyenv）
-- Playwright のブラウザ、ゴミ箱
-- どのコンテナにも使われていない Docker volume の合計
-- `$HOME` から深さ3までで `CLEANUP_SURVEY_KB` 以上のディレクトリ。閾値を超える子孫があれば子孫側だけを出す
+- Multiple versions of language runtimes (fnm, mise, nvm, proto, volta, rustup, pyenv)
+- Playwright browsers, Trash
+- Total of Docker volumes not used by any container
+- Directories of `CLEANUP_SURVEY_KB` or more, up to depth 3 from `$HOME`. If a descendant exceeds the threshold, only the descendant is shown
 
-`large directory under HOME` の行は、上のカテゴリと重なるもの（`~/go/pkg/mod`, `~/Library/Caches` など）を除いてから見せる。
-Docker Desktop の仮想ディスク（`Library/Containers/com.docker.docker`）は、`docker-image` などの削除後もすぐには縮まないことがあるので、そう書き添える。
-残りは何のディレクトリかを `ls` や `git -C <dir> status -sb` で確かめ、一言で説明する（例: ローカル DB のデータ、worktree、node_modules）。
+For `large directory under HOME` rows, exclude those that overlap the categories above (`~/go/pkg/mod`, `~/Library/Caches`, etc.) before showing them.
+The Docker Desktop virtual disk (`Library/Containers/com.docker.docker`) may not shrink right away even after deleting `docker-image` and the like, so note that.
+For the rest, check what each directory is with `ls` or `git -C <dir> status -sb`, and describe it in a few words (e.g. local DB data, worktree, node_modules).
 
-ユーザーが survey の項目を消したいと言ったら、スクリプトではなくそれぞれの正規の手段を案内または実行する。
-worktree は `git -C <本体> worktree remove <path>`、ランタイムは各ツールの uninstall（`fnm uninstall <version>` など）、Docker volume は `docker volume ls -f dangling=true` で名前を見せて1つずつ `docker volume rm` する。
-ローカル DB のデータのように中身の要否が分からないものは、消し方を提案するだけにする。
+If the user wants to delete a survey item, guide them through or run the proper method for each, not the script.
+For a worktree, `git -C <main repo> worktree remove <path>`; for runtimes, each tool's uninstall (`fnm uninstall <version>`, etc.); for Docker volumes, show the names with `docker volume ls -f dangling=true` and `docker volume rm` them one at a time.
+For things whose contents may or may not be needed, such as local DB data, only suggest how to delete them.
 
-## 結果の見せ方
+## Presenting the results
 
-TSV をそのまま貼らず、カテゴリごとの合計サイズの表にまとめる。
+Do not paste the TSV as is; summarize it as a table of total sizes per category.
 
 ```
-| カテゴリ | サイズ | 内容 |
+| Category | Size | Contents |
 |---|---|---|
 | docker-build-cache | 10.1G | build cache |
-| docker-image | 7.2G（10個） | どのコンテナにも使われていないイメージ |
+| docker-image | 7.2G (10 images) | images not used by any container |
 | yarn | 5.2G | ~/.yarn/berry/cache |
-| tmp | 23M（97件） | 1日以上更新のない tmp のエントリ |
+| tmp | 23M (97 entries) | tmp entries not modified for 1 day or more |
 ```
 
-- サイズが大きい順に並べ、0 や数 KB のものは「その他」にまとめる。
-- `tmp` の中身は、大きいものだけ数件名前を挙げれば十分。0K のエントリが大量にあっても列挙しない。
-- `tmp-review` と `tmp-large` は表とは別に1件ずつ、パス・サイズ・note（`git-dirty:<repo>` など）を出し、消すかどうかを聞く。git の note が付いていれば `git -C <repo> status -s` などで中身を見て、何が失われるかを具体的に添える。
-- `go-mod`, `docker-image`, `nix` は消したあとの影響が大きいので、表の「内容」か補足で一言触れる。`docker-image` は消えるタグ付きイメージを `docker images` で確かめ、主なものを挙げる。
-- nix はサイズを事前に出せないので「不明」と書く。
-- survey は削除候補の表とは別に「削除対象外だが大きいもの」として大きい順に見せる。
+- Sort by size, largest first, and group 0 or few-KB items under "Other".
+- For the contents of `tmp`, naming a few of the large ones is enough. Do not list 0K entries even if there are many.
+- Show `tmp-review` and `tmp-large` separately from the table, one item at a time with path, size and note (`git-dirty:<repo>`, etc.), and ask whether to delete each. If a git note is attached, look at the contents with `git -C <repo> status -s` or similar, and state concretely what would be lost.
+- `go-mod`, `docker-image` and `nix` have a large impact once deleted, so mention it briefly in the table's "Contents" or in a note. For `docker-image`, check which tagged images would be deleted with `docker images` and list the main ones.
+- The size of nix cannot be measured in advance, so write "unknown".
+- Show survey separately from the deletion candidate table, as "Large items not eligible for deletion", largest first.
 
-## やってはいけないこと
+## Don'ts
 
-- `sudo` を付けない。root 所有のファイルや nix-darwin のシステム世代は対象外とし、必要ならユーザーに自分で実行してもらう。
-- `tmp-review` の note に `git-worktree` があるものを `rm -rf` しない。本体リポジトリに worktree 登録が残り、片付けるには `git worktree prune` が必要になる。prune は見えない worktree の登録を一括で消す事故を起こすので、`git -C <本体> worktree remove <path>` を案内する。
-- `docker system prune --volumes` や `docker volume prune` を実行しない。DB などのデータ volume がまとめて消える。
-- report を見せずに `run` しない。
+- Do not use `sudo`. Root-owned files and nix-darwin system generations are out of scope; if needed, have the user run it themselves.
+- Do not `rm -rf` a `tmp-review` item whose note contains `git-worktree`. The worktree registration remains in the main repository, and cleaning it up then requires `git worktree prune`. prune can wipe out registrations of worktrees you cannot see all at once, so guide the user to `git -C <main repo> worktree remove <path>`.
+- Do not run `docker system prune --volumes` or `docker volume prune`. Data volumes such as DBs are deleted all together.
+- Do not `run` without showing the report.

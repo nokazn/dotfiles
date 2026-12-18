@@ -5,16 +5,16 @@ description: Use when writing or reviewing CSS or Tailwind CSS code. Provides gu
 
 # CSS Guidelines
 
-## レイアウト・スペーシング
+## Layout and spacing
 
-### 縦積みレイアウトに `flex flex-col` を安易に使わない
+### Do not casually use `flex flex-col` for vertical stacking
 
-暗黙的に `min-width: auto` が子要素に設定されることで、横幅がはみ出す場合があるため。
+Child elements implicitly get `min-width: auto`, which can make them overflow horizontally.
 
-**判断基準:**
+**Decision criteria:**
 
-| ユースケース | 推奨 |
+| Use case | Recommended |
 |-------------|------|
-| 子要素間にスペースを空けたいだけ | `space-y-*` |
-| アイテムを均等配置・stretch したい | `flex flex-col` |
-| 子要素が `min-width: 0` 問題を起こす可能性がある | `flex flex-col` + 子に `min-w-0` を明示 |
+| Only want space between child elements | `space-y-*` |
+| Want to distribute items evenly or stretch them | `flex flex-col` |
+| Child elements may cause the `min-width: 0` problem | `flex flex-col` + explicit `min-w-0` on children |

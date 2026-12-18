@@ -1,12 +1,12 @@
 ---
 name: me-cleanup
-description: PR のマージ後に、そのセッションで作った worktree・ローカルブランチ・一時ファイルを片付ける。
+description: After a PR is merged, clean up the worktrees, local branches, and temporary files created in that session.
 disable-model-invocation: true
 argument-hint: "[--pushed]"
 ---
 
-このセッションで作業した PR がマージ済みで、ブランチの先頭が PR の head と一致し、未コミットの変更がないことを確かめてから、worktree を `git worktree remove`、ローカルブランチを `git branch -D` で削除し、セッションで作った一時ファイルも消す。条件を満たさないものは消さずに理由を報告する。
+Confirm that the PR worked on in this session is merged, that the branch tip matches the PR head, and that there are no uncommitted changes. Then delete the worktree with `git worktree remove` and the local branch with `git branch -D`, and also delete the temporary files created in the session. Do not delete anything that does not meet the conditions; report the reason instead.
 
-引数に `--pushed` があるときは、未マージでも PR が作成済みで、ブランチの先頭が `origin/<branch>` と一致し、未コミットの変更（未追跡ファイルを含む）がない worktree も `git worktree remove` で削除する。作業を再開できるよう、このときローカルブランチは残す。
+When the arguments include `--pushed`, also delete with `git worktree remove` any worktree whose PR is created, even if not merged, whose branch tip matches `origin/<branch>`, and that has no uncommitted changes (including untracked files). In this case, keep the local branch so the work can be resumed.
 
-引数: $ARGUMENTS
+Arguments: $ARGUMENTS
