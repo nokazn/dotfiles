@@ -5,23 +5,23 @@ description: Use when the user wants to open a GitHub pull request with `gh pr c
 
 # gh-create-pr
 
-`gh pr create` で GitHub PR を作成するワークフロー。
+Workflow for creating a GitHub PR with `gh pr create`.
 
-## ワークフロー
+## Workflow
 
-### 1. 状態確認
+### 1. Check the state
 
-以下を並列で実行する:
+Run the following in parallel:
 
 ```bash
 git status
-git rev-parse --abbrev-ref HEAD                                # 現在ブランチ
-git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null # upstream の有無
-gh pr view --json number,url 2>/dev/null                        # 既存PRの有無
-gh repo view --json defaultBranchRef --jq .defaultBranchRef.name # base 候補
+git rev-parse --abbrev-ref HEAD                                # current branch
+git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null # whether upstream exists
+gh pr view --json number,url 2>/dev/null                        # whether a PR already exists
+gh repo view --json defaultBranchRef --jq .defaultBranchRef.name # base candidate
 ```
 
-base ブランチを特定したら、差分とコミット履歴を確認する:
+Once the base branch is identified, check the diff and commit history:
 
 ```bash
 git fetch origin <base>
@@ -29,9 +29,9 @@ git diff origin/<base>...HEAD
 git log origin/<base>..HEAD --oneline
 ```
 
-### 2. テンプレートを探す
+### 2. Find a template
 
-どのディレクトリにいても問題ないよう、リポジトリのルートを基準にした絶対パスで探索する。
+Search with absolute paths based on the repository root, so it works from any directory.
 
 ```bash
 REPO_ROOT=$(git rev-parse --show-toplevel)
@@ -42,34 +42,34 @@ ls "$REPO_ROOT/.github/pull_request_template.md" \
   "$REPO_ROOT/pull_request_template.md" 2>/dev/null
 ```
 
-`.github/PULL_REQUEST_TEMPLATE/` のように複数テンプレートが存在する場合は中身を確認し、変更内容に最も近いものを選ぶ。選定に迷う場合はユーザーに確認する。
+If there are multiple templates, as in `.github/PULL_REQUEST_TEMPLATE/`, read them and pick the one closest to the change. If unsure which to pick, ask the user.
 
-### 3. 本文を生成
+### 3. Generate the body
 
-#### テンプレートがある場合
+#### When a template exists
 
-テンプレートの構造・項目を**そのまま**維持し、各セクションを差分・コミット履歴をもとに簡潔に埋める。
+Keep the template's structure and items **as they are**, and fill each section concisely based on the diff and commit history.
 
-テンプレートに以下の必須項目で欠けているものだけを末尾に追加する:
+Append at the end only those of the following required items that the template lacks:
 
 - やったこと
-  - 機能の追加・改修の場合 → 細かいファイルや関数・メソッドの内容までは書かず、ユーザーから見た機能の差分を完結に記載する
-  - リファクタの場合 → 整理した内容を書き、必要によってはファイルや関数・メソッドの整理内容も記載する
+  - For a feature addition or change → do not go down to individual files, functions, or methods; describe the feature difference as the user sees it, concisely
+  - For a refactor → describe what was reorganized; if needed, also describe how files, functions, or methods were reorganized
 - やらないこと
 - Why・背景
-  - 関連するチケットの URL を先頭に載せる（後述の「チケットの載せ方」）
-  - AI エージェントで開発した場合は、ユーザー（人間）が設計・実装で判断したことと根拠を表にまとめる（後述の「人間の判断の載せ方」）
+  - Put the URL of the related ticket first (see "How to include the ticket" below)
+  - If developed with an AI agent, summarize in a table the decisions the user (human) made in design and implementation, with their reasons (see "How to include human decisions" below)
 - Before/After
-  - 画面変更時のみ記載し、base ブランチと現在のブランチのスクリーンショットを表で横に並べる（後述の「Before/After のスクリーンショット」）
+  - Include only for UI changes; place screenshots of the base branch and the current branch side by side in a table (see "Before/After screenshots" below)
 - 確認URL
 - 確認方法
-  - 確認に特定のデータが要る場合は、抽出・作成する SQL やスクリプトを `<details>` に入れて載せる（後述の「テストデータの載せ方」）
+  - If verification needs specific data, include the SQL or scripts to extract or create it in `<details>` (see "How to include test data" below)
 - 観点
 - 補足
 
-#### テンプレートがない場合
+#### When no template exists
 
-以下のフォーマットで本文を生成する:
+Generate the body in the following format:
 
 ```markdown
 ## やったこと
@@ -123,88 +123,88 @@ ls "$REPO_ROOT/.github/pull_request_template.md" \
 ...
 ```
 
-#### チケットの載せ方
+#### How to include the ticket
 
-レビュアーが要件や経緯をたどれるよう、作業の元になったチケットの URL を Why・背景の先頭に載せる。
+Put the URL of the ticket the work is based on at the top of Why・背景, so reviewers can trace the requirements and history.
 
-- 会話・コミットメッセージ・ブランチ名から、チケットの URL か ID を探す。ブランチ名の `/` より前の ID（例: `PJ135`、`TASK-T32289`）はチケットの ID であることが多い。
-- URL が分かればそのまま載せる。ID だけ分かって URL が分からない場合は、推測で URL を組み立てずユーザーに聞く。
-- チケットが見つからない場合は、紐づくチケットがないかユーザーに確認する。ないと言われたら「チケット: なし」と書く。
+- Look for the ticket URL or ID in the conversation, commit messages, and branch name. The ID before `/` in the branch name (e.g. `PJ135`, `TASK-T32289`) is often the ticket ID.
+- If the URL is known, include it as is. If only the ID is known and not the URL, do not guess and build a URL; ask the user.
+- If no ticket is found, ask the user whether there is a linked ticket. If they say there is none, write 「チケット: なし」.
 
-#### 人間の判断の載せ方
+#### How to include human decisions
 
-AI エージェントで開発した PR では、どの選択が人間の意図でどれが AI の既定の選択かを、レビュアーがコードから見分けられない。
-人間が判断したことを Why・背景の表に残し、レビュアーが「意図した選択」と「見直してよい選択」を区別できるようにする。
+In a PR developed with an AI agent, reviewers cannot tell from the code which choices were the human's intent and which were the AI's default choices.
+Record the human's decisions in the Why・背景 table, so reviewers can distinguish "intended choices" from "choices open to revision".
 
-- 載せるのは、ユーザーが設計・実装について選んだ・決めた・却下したこと。仕様の解釈、スコープの線引き、設計案の選択、受け入れたトレードオフ、実装方針について AI の提案を退けたことなど。会話の中でユーザーが答えた質問や、ユーザーによる修正指示から拾う。
-- PR の分け方、ブランチ・コミット・push の進め方、PR の作成手順のような、コードの中身に関わらない作業の判断は載せない。レビュアーがコードを見直すときの手がかりにならないため。
-- AI が自分で決めたことは載せない。
-- 根拠はユーザーが述べた理由を1行で書く。理由が述べられていなければ推測で埋めず、ユーザーに聞く。
-- AI エージェントを使っていない場合は表を作らない。使ったが人間の判断がない場合は、見落としがないかユーザーに確認する。
+- Include what the user chose, decided, or rejected about design and implementation: interpretation of the spec, scope boundaries, choice among design options, accepted trade-offs, rejecting the AI's proposal on implementation approach, and so on. Pick these up from questions the user answered in the conversation and from the user's correction instructions.
+- Do not include decisions about work that does not concern the code's content, such as how to split PRs, how to proceed with branches, commits, and pushes, or the PR creation steps. They give reviewers no clue when re-examining the code.
+- Do not include what the AI decided on its own.
+- Write the reason in one line, as the user stated it. If no reason was stated, do not fill it in by guessing; ask the user.
+- If no AI agent was used, do not create the table. If one was used but there are no human decisions, ask the user to confirm nothing was missed.
 
-#### Before/After のスクリーンショット
+#### Before/After screenshots
 
-レビュアーが差分を一目で比べられるよう、同じ画面・同じ状態の Before と After を並べる。
+Place Before and After of the same screen in the same state side by side, so reviewers can compare the difference at a glance.
 
-1. 撮影対象を差分から決める。変更したコンポーネントの storybook か、そのコンポーネントを使う実際の画面。
-2. Before は base ブランチで撮る。作業ツリーを切り替えずに済むよう `git worktree add <tmp-dir> origin/<base>` で別の作業ツリーを作り、そこで dev server や storybook を起動する。
-3. After は現在のブランチで撮る。ビューポート・ログインユーザー・表示データを Before とそろえないと、変更以外の差分が混ざる。
-4. `/screenshot` skill や `/playwright` skill で撮り、PR 本文と同じ一時ディレクトリに `before-<画面名>.png` / `after-<画面名>.png` として保存する。
-5. 本文では上の表のようにローカルパスで参照する。`gh pr create/edit --attach` がアップロードして GitHub 上の URL に書き換える。
+1. Decide what to capture from the diff: the storybook of the changed component, or a real screen that uses the component.
+2. Capture Before on the base branch. To avoid switching the working tree, create a separate working tree with `git worktree add <tmp-dir> origin/<base>` and start the dev server or storybook there.
+3. Capture After on the current branch. Match the viewport, logged-in user, and displayed data to Before; otherwise differences other than the change get mixed in.
+4. Capture with the `/screenshot` skill or the `/playwright` skill, and save as `before-<screen-name>.png` / `after-<screen-name>.png` in the same temporary directory as the PR body.
+5. In the body, reference them by local path as in the table above. `gh pr create/edit --attach` uploads them and rewrites them to URLs on GitHub.
 
-`--attach` は gh v2.99.0 以降で使え、リポジトリへの push 権限が要る。
-`gh --version` が古い、または撮影できない画面（外部サービス連携や本番データが必要など）の場合は、表のセルに `<!-- TODO: スクリーンショット -->` を残してユーザーに依頼する。
-作った worktree とスクリーンショットは、PR 作成後にユーザーに確認してから削除する。
+`--attach` is available in gh v2.99.0 or later and requires push permission to the repository.
+If `gh --version` is too old, or the screen cannot be captured (e.g. it needs an external service integration or production data), leave `<!-- TODO: スクリーンショット -->` in the table cell and ask the user to provide it.
+After creating the PR, ask the user before deleting the worktree and screenshots you created.
 
-#### テストデータの載せ方
+#### How to include test data
 
-確認方法に「この状態のアカウントで」「このデータがあるとき」のような前提があるなら、レビュアーがそのデータを用意できるよう SQL やスクリプトを載せる。
-長くなりやすく本文の流れを妨げるので、`<details>` に入れて折りたたむ。
+If the verification steps have preconditions such as "with an account in this state" or "when this data exists", include SQL or scripts so reviewers can prepare that data.
+These tend to be long and break the flow of the body, so collapse them in `<details>`.
 
-- 既存データから条件に合うものを探す抽出クエリを優先し、ない場合に作成用の INSERT やスクリプトを書く。既存データを書き換える UPDATE は、元に戻す手順も添える。
-- 対象環境（ローカル / 開発環境など）を `<summary>` か直前の手順に書く。本番環境で実行する前提のものは載せない。
-- 実在の個人情報・認証情報・本番の ID は入れない。値はダミーにするか、抽出クエリで取得させる。
-- `<summary>` の後とコードブロックの前後には空行を入れる。空行がないと GitHub 上でコードブロックとして表示されない。
+- Prefer extraction queries that find matching data among existing data; if none exists, write INSERTs or scripts to create it. For UPDATEs that rewrite existing data, also include the steps to revert.
+- Write the target environment (local / development environment, etc.) in `<summary>` or in the preceding step. Do not include anything meant to be run in production.
+- Do not include real personal data, credentials, or production IDs. Use dummy values, or have them fetched by an extraction query.
+- Put a blank line after `<summary>` and before and after the code block. Without blank lines, GitHub does not render it as a code block.
 
-### 4. セルフレビュー（必須）
+### 4. Self-review (required)
 
-PR の作成・更新前に必ず実施し、省略しない。実装した側の思い込みを引き継がないよう、この会話のコンテキストを持たない別のエージェントに、base との差分に対して `/code-review --fix` を実行させる。
+Always do this before creating or updating the PR; never skip it. So as not to carry over the implementer's assumptions, have a separate agent without this conversation's context run `/code-review --fix` on the diff against base.
 
-- 修正はユーザーに見せ、`me-git-commits` でコミットする。
-- `must` / `should` 相当の指摘が残らなくなるまで繰り返す。3回繰り返しても残るときは、ユーザーに報告して判断を仰ぐ。
+- Show the fixes to the user, and commit them with `me-git-commits`.
+- Repeat until no `must` / `should`-level findings remain. If some still remain after 3 rounds, report to the user and ask for a decision.
 
-### 5. リモートへ push
+### 5. Push to the remote
 
-upstream が未設定の場合のみ実行する。`--no-verify` などフックをスキップするフラグは使わない。
+Run only when upstream is not set. Do not use flags that skip hooks, such as `--no-verify`.
 
 ```bash
 git push -u origin HEAD
 ```
 
-### 6. PR を作成/更新
+### 6. Create/update the PR
 
-PR が未作成の場合、PRを作成する。
-特に指定がない場合はDraftとして作成する。
-ブランチ名の `/` より前が英数混在の場合は ID として扱い、簡潔に記載したタイトルの先頭に `[ID] ` のように記載する（例: `PJ-123/add-feature` → `[PJ-123]`）:
+If no PR exists yet, create one.
+Unless told otherwise, create it as a Draft.
+If the part of the branch name before `/` mixes letters and digits, treat it as an ID and prefix the concise title with `[ID] ` (e.g. `PJ-123/add-feature` → `[PJ-123]`):
 
 ```bash
 git symbolic-ref --short HEAD | sed 's|/.*||'
 ```
 
-PR 作成は heredoc で本文を渡す。**シングルクォート付き heredoc (`<<'EOF'`) を使う**ので、本文中のバッククォートは**エスケープせずそのまま書く**。誤って `\` でエスケープすると、リテラルの `\` が出力に残り、GitHub 上で code 表示にならない:
+Pass the body to PR creation via heredoc. **Use a single-quoted heredoc (`<<'EOF'`)**, so write backticks in the body **as is, without escaping**. If you mistakenly escape them with `\`, a literal `\` stays in the output and it does not render as code on GitHub:
 
 ```bash
 gh pr create --base <base> --title "<title>" --assignee @me --body "$(cat <<'EOF'
-<本文>
+<body>
 EOF
 )"
 ```
 
-良い例: `` `foo.ts` を編集 `` → GitHub 上で `foo.ts` が code 表示
-悪い例: ``\`foo.ts\` を編集`` → GitHub 上で `\foo.ts\` と表示される
+Good: `` `foo.ts` を編集 `` → `foo.ts` renders as code on GitHub
+Bad: ``\`foo.ts\` を編集`` → renders as `\foo.ts\` on GitHub
 
-スクリーンショットを添付する場合は、本文をスクリーンショットと同じディレクトリのファイルに書き出し、`--body-file` と `--attach` で渡す。
-`--body-file` 内の相対パスはそのファイルのディレクトリを基準に解決されるため。
+When attaching screenshots, write the body to a file in the same directory as the screenshots, and pass it with `--body-file` and `--attach`.
+This is because relative paths inside `--body-file` are resolved against that file's directory.
 
 ```bash
 gh pr create --base <base> --title "<title>" --assignee @me \
@@ -212,43 +212,43 @@ gh pr create --base <base> --title "<title>" --assignee @me \
   --attach <tmp-dir>/before-list.png --attach <tmp-dir>/after-list.png
 ```
 
-一部の添付だけ失敗した場合、PR は成功した分だけで作成され、コマンドは非 0 で終了する。失敗したファイルは `gh pr edit --body-file ... --attach ...` で付け直す。
+If only some attachments fail, the PR is created with the ones that succeeded and the command exits non-zero. Re-attach the failed files with `gh pr edit --body-file ... --attach ...`.
 
-PRが作成済みの場合は、`gh pr edit` で不足している内容の更新、古くなっている説明の更新・削除を行う。
+If the PR already exists, use `gh pr edit` to add missing content and to update or remove stale descriptions.
 
-### 7. 削除＋新規に見える差分にインラインコメントを付ける
+### 7. Add inline comments to diffs that look like delete + add
 
-GitHub が rename と判定できず、削除と新規ファイルの差分として表示するファイルは、レビュアーが何を変えたのか追えない。
-新規側のファイルに、旧ファイルとの差分をインラインコメントで投稿する。レビューの下書きではなく、すぐ公開されるコメントにする。
+For files that GitHub cannot detect as renames and shows as a deletion and a new file, reviewers cannot follow what changed.
+Post the diff from the old file as an inline comment on the new file. Make it a comment that is published immediately, not a review draft.
 
-対象は、通常の差分で削除と新規に分かれているのに、類似度を下げると rename と判定されるペア:
+Targets are pairs that are split into delete and add in the normal diff but are detected as renames when the similarity threshold is lowered:
 
 ```bash
-git diff --name-status origin/<base>...HEAD           # D と A に分かれているもの
-git diff --name-status -M20% origin/<base>...HEAD     # R と判定されるもの
+git diff --name-status origin/<base>...HEAD           # split into D and A
+git diff --name-status -M20% origin/<base>...HEAD     # detected as R
 ```
 
-ファイル単位のコメントとして、新規側のパスに投稿する。差分が長いときは `<details>` に入れて折りたたむ:
+Post it as a file-level comment on the new path. If the diff is long, collapse it in `<details>`:
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/<pr>/comments --method POST \
-  -f commit_id=<headRefOid> -f path=<新規側のパス> -f subject_type=file \
-  -f body="$(printf '`%s` からの差分\n\n```diff\n%s\n```' "<旧パス>" "$(git diff --no-ext-diff -M20% origin/<base>...HEAD -- <旧パス> <新規側のパス>)")"
+  -f commit_id=<headRefOid> -f path=<new-path> -f subject_type=file \
+  -f body="$(printf '`%s` からの差分\n\n```diff\n%s\n```' "<old-path>" "$(git diff --no-ext-diff -M20% origin/<base>...HEAD -- <old-path> <new-path>)")"
 ```
 
-PR を更新するときは、同じパスへのコメントがすでにないか確かめ、重複して投稿しない。
+When updating the PR, check whether a comment on the same path already exists, and do not post duplicates.
 
-作成/更新後、PR の URL を返す。
+After creating/updating, return the PR URL.
 
-## 記述スタイル
+## Writing style
 
-- **簡潔さを最優先**にする。読み手の負荷を下げるため、1 bullet = 1行で完結させ、複数行の説明文や段落を書かない。
-- 括弧での補足（`（〇〇のため）`、`（後続タスクで対応）` 等）を入れない。理由は Why 節に集約し、本文の bullet には入れない。括弧で補足したくなった時は、その情報が本当に必要かまず疑う。
-- 「コードを読めばわかる」内容を本文で繰り返さない。特に具体的な変数名やファイル名、項目名を用いた説明は不要。ユーザー視点から見た変更点を中心に記載する。
-- 該当のないセクションは見出しを残し、本文は「なし」と記載する。テンプレートとの整合性のため。テンプレートに書かれていた雛形（例: 空のテーブル、途中の箇条書きのような雛形）は **そのまま残さず削除** して「なし」に置き換える。
-- 「観点」は `- [ ] ` のチェックボックスで列挙し、レビュー時にチェック可能にする。
+- **Put conciseness first.** To lower the reader's load, keep each bullet to one self-contained line; do not write multi-line explanations or paragraphs.
+- Do not add parenthetical notes (`（〇〇のため）`, `（後続タスクで対応）`, etc.). Gather reasons in the Why section; do not put them in body bullets. When you feel like adding a parenthetical note, first question whether the information is really needed.
+- Do not repeat in the body what "you can tell by reading the code". In particular, explanations using specific variable names, file names, or field names are unnecessary. Focus on the changes from the user's point of view.
+- For sections with nothing to say, keep the heading and write 「なし」 as the body. This keeps consistency with the template. Do **not leave** the template's placeholders (e.g. empty tables, half-written bullet lists); **delete** them and replace with 「なし」.
+- List 「観点」 as `- [ ] ` checkboxes so they can be checked off during review.
 
-良い例:
+Good:
 
 ```
 ### やったこと
@@ -256,7 +256,7 @@ PR を更新するときは、同じパスへのコメントがすでにない�
 - entity-components/store を salepoint にリネーム
 ```
 
-悪い例（長文・括弧補足・小見出し追加）:
+Bad (long text, parenthetical notes, added subheadings):
 
 ```
 ### やったこと

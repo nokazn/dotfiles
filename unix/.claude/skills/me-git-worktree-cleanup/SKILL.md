@@ -1,51 +1,51 @@
 ---
 name: me-git-worktree-cleanup
-description: git worktree のうち、ブランチがマージ済みのものを安全に削除する。マージ判定は default branch の祖先かどうかに加えて PR の状態でも行い（squash merge 対応）、未コミットの変更や未 push のコミットがある worktree は残して報告する。「マージ済みの worktree を消して」「worktree を掃除して」「使い終わった worktree を整理して」と頼まれたとき、ディスク掃除の一環で worktree を減らしたいときに使う。
+description: Safely delete git worktrees whose branches are merged. Judge "merged" both by whether the branch is an ancestor of the default branch and by PR state (handles squash merges). Keep and report worktrees with uncommitted changes or unpushed commits. Use when asked 「マージ済みの worktree を消して」「worktree を掃除して」「使い終わった worktree を整理して」, or when you want to reduce worktrees as part of disk cleanup.
 ---
 
 # git-worktree-cleanup
 
-ブランチがマージ済みで、消しても何も失われない worktree だけを削除する。
-この skill を呼んだこと自体が、条件を満たす worktree の削除の指示になる。条件を満たさないものは消さずに報告へ回す。
+Delete only worktrees whose branch is merged and whose deletion loses nothing.
+Invoking this skill is itself the instruction to delete worktrees that meet the conditions. Do not delete those that do not; put them in the report.
 
-## 一覧
+## List
 
 ```bash
 git fetch origin --prune
 git worktree list --porcelain
 ```
 
-main worktree（先頭のエントリ）と、default branch・`qa` などの長寿命ブランチを checkout している worktree は対象外。
-ループで path を受ける変数に `path` は使わない（zsh では `PATH` と連動していて、コマンドが見つからなくなる）。
+Exclude the main worktree (the first entry) and worktrees that have the default branch or a long-lived branch such as `qa` checked out.
+Do not name the loop variable that receives the path `path` (in zsh it is tied to `PATH`, and commands stop being found).
 
-## 判定
+## Judgment
 
-各 worktree について次を調べ、**マージ済み** かつ **失うものがない** ものだけを削除対象にする。
+Check the following for each worktree. Target only those that are **merged** and have **nothing to lose**.
 
-マージ済み（どちらか）:
+Merged (either):
 
-- `git merge-base --is-ancestor <branch> origin/<default>` が真
-- `gh pr list --head <branch> --state merged --json number,baseRefName,headRefOid` で、`headRefOid` がブランチの先頭と一致する PR がある
-  - squash merge や、release train のような中間ブランチへのマージは祖先判定で拾えないため、PR の状態を正とする
-  - 先頭が一致しないときは、マージ後にコミットが積まれている。マージ先（`origin/<baseRefName>`）の祖先でなければ対象外
+- `git merge-base --is-ancestor <branch> origin/<default>` is true
+- `gh pr list --head <branch> --state merged --json number,baseRefName,headRefOid` returns a PR whose `headRefOid` matches the branch head
+  - Squash merges and merges into intermediate branches such as a release train are not caught by the ancestor check, so treat the PR state as authoritative
+  - If the head does not match, commits were added after the merge. Exclude it unless it is an ancestor of the merge target (`origin/<baseRefName>`)
 
-失うものがない:
+Nothing to lose:
 
-- `git -C <worktree> status --porcelain` で追跡済みファイルの変更（`??` 以外の行）がない
-- 未追跡ファイル（`??` のみ）があるときは消さず、ファイル名を挙げて報告する
-- ブランチのコミットが、マージ先か `origin/<branch>` のどちらかにすべて含まれている
+- `git -C <worktree> status --porcelain` shows no changes to tracked files (no lines other than `??`)
+- If there are untracked files (only `??`), do not delete; list the file names in the report
+- All of the branch's commits are contained in either the merge target or `origin/<branch>`
 
-## 削除
+## Deletion
 
 ```bash
 git worktree remove <worktree>
 ```
 
-- `git worktree prune` / `git gc` は実行しない。他の worktree のパスが見えない環境で走ると、生きている worktree の登録まで消える
-- `remove` がサブモジュールを理由に拒否したときだけ、上の判定を満たしていることを再確認してから `-f` を付ける
-- ローカルブランチは消さない。消すかどうかは報告のあとでユーザーに聞く
+- Do not run `git worktree prune` / `git gc`. If they run in an environment where other worktrees' paths are not visible, they also remove the registration of live worktrees
+- Add `-f` only when `remove` refuses because of submodules, and only after re-checking that the judgment above holds
+- Do not delete local branches. Ask the user whether to delete them after the report
 
-## 報告
+## Report
 
 ```
 ## 削除した worktree

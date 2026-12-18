@@ -1,79 +1,79 @@
 ---
 name: me-keep-ai-doc-up-to-date
-description: AI の振る舞いに関する方針・ルールを、将来の会話にも引き継ぐためにドキュメント（CLAUDE.md や me- スキル）へ反映する。ユーザーが「再発防止」「次回から〜しないように」「同じミスを繰り返さないように」「ルール化して」「ドキュメントに残して」「CLAUDE.md に書いて」「今後こう振る舞って」などと指示したときに使用。編集先は「特定ドメイン/タスクに閉じる話は me- スキル、汎用的な方針は適切な階層の CLAUDE.md」という判断ツリーで決める。
+description: Record policies and rules about AI behavior in documentation (CLAUDE.md or me- skills) so they carry over to future conversations. Use when the user gives instructions such as 「再発防止」「次回から〜しないように」「同じミスを繰り返さないように」「ルール化して」「ドキュメントに残して」「CLAUDE.md に書いて」「今後こう振る舞って」. Choose where to edit with the decision tree "topics confined to a specific domain/task go in a me- skill; general policies go in the CLAUDE.md at the appropriate level".
 ---
 
 # Keep AI Doc Up To Date
 
-AI の誤動作や新しい方針を、将来の会話にも引き継ぐためのドキュメント更新フロー。
+A documentation update flow that carries AI misbehavior fixes and new policies over to future conversations.
 
-メモリ（`~/.claude/projects/.../memory/`）は個別の会話から学んだ事実を蓄積する場所だが、
-開発全般の原則や繰り返し参照するべき規約は、プロジェクトの CLAUDE.md または me- スキルに
-記録したほうが、文脈を問わず安定して参照されるので望ましい。
+Memory (`~/.claude/projects/.../memory/`) is the place to accumulate facts learned from individual conversations,
+but general development principles and conventions that should be referenced repeatedly are better recorded in the project's CLAUDE.md or a me- skill,
+because they are then referenced reliably regardless of context.
 
-## 判断フロー
+## Decision flow
 
-### Step 1. 編集先を決める
+### Step 1. Decide where to edit
 
-以下を順に当てはめて、当てはまった時点で対応する先を選ぶ:
+Apply the following in order, and choose the corresponding destination at the first match:
 
-1. **特定のドメイン・技術・タスクに閉じた話か？**（例: CSS/Tailwind の書き方、shell script の規約、git commit 生成、特定ツールの使い方）
+1. **Is it confined to a specific domain, technology, or task?** (e.g. how to write CSS/Tailwind, shell script conventions, generating git commits, how to use a specific tool)
 
 - Yes:
-   - 該当する `me-` スキルが既に存在するなら、そのスキルの SKILL.md を編集する
-   - 該当するスキルが存在しないなら、新規 `me-<domain>` スキルの作成をユーザーに提案し、合意を得たら `skill-creator` スキルの使用を促す
-- No: Step 2 へ
+   - If a matching `me-` skill already exists, edit that skill's SKILL.md
+   - If no matching skill exists, propose creating a new `me-<domain>` skill to the user, and once they agree, prompt them to use the `skill-creator` skill
+- No: go to Step 2
 
-2. **汎用的な方針・ワークフロー・原則か？**（例: 編集前の再読み込み、ドキュメント更新ポリシー、コミュニケーションスタイル）
-   - Yes: 適切な階層の CLAUDE.md を編集（Step 2 で決める）
+2. **Is it a general policy, workflow, or principle?** (e.g. re-reading before editing, documentation update policy, communication style)
+   - Yes: edit the CLAUDE.md at the appropriate level (decided in Step 2)
 
-### Step 2. CLAUDE.md の階層を決める
+### Step 2. Decide the CLAUDE.md level
 
-現在の作業ディレクトリから親ディレクトリを順に遡り、優先度の高い順に判断する:
+Walk up the parent directories from the current working directory, and decide in order of priority:
 
-1. **プロジェクト固有の話か？**
-   - 現在の作業ディレクトリから親ディレクトリを順に遡り、最初に見つかった `CLAUDE.md` が該当プロジェクトのもの
-   - 別プロジェクトの CLAUDE.md は各プロジェクトで個別に管理されているので触らない
-   - プロジェクトに `CLAUDE.md` が未作成で、プロジェクト固有のルールとして残すべきなら、プロジェクトのルートに新規作成する
+1. **Is it project-specific?**
+   - Walk up the parent directories from the current working directory; the first `CLAUDE.md` found belongs to the project
+   - Do not touch other projects' CLAUDE.md files, because each project manages its own
+   - If the project has no `CLAUDE.md` yet and the rule should be kept as a project-specific rule, create one at the project root
 
-2. **全プロジェクト共通の話か？**
-   - 実体ファイル: `~/dotfiles/unix/.claude/CLAUDE.md` を編集する
-   - `~/.claude/CLAUDE.md` は Nix home-manager が管理する symlink（Nix store 配下）なので、**直接編集してはいけない**（読み取り専用・再ビルドで上書きされる）
-   - 編集後、symlink 先に反映するには home-manager の再適用が必要になる場合がある。ユーザーに伝える
+2. **Is it common to all projects?**
+   - Edit the actual file: `~/dotfiles/unix/.claude/CLAUDE.md`
+   - `~/.claude/CLAUDE.md` is a symlink managed by Nix home-manager (pointing into the Nix store), so **do not edit it directly** (it is read-only and is overwritten on rebuild)
+   - After editing, home-manager may need to be re-applied for the change to reach the symlink target. Tell the user
 
-## 編集時の注意
+## Notes on editing
 
-### 既存記述を優先して更新する
+### Prefer updating existing text
 
-同じテーマの既存項目があれば、**新規追加ではなく既存項目を更新**する。重複した記述は将来のメンテ負債になる。
+If an existing item covers the same topic, **update the existing item instead of adding a new one**. Duplicate text becomes maintenance debt later.
 
-### 「Why」を添える
+### Add the "Why"
 
-「何をしてはいけないか」だけでなく、理由を書く。LLM は理由を与えられたほうが、想定外のケースでも文脈に沿った判断ができる。
+Write not only "what not to do" but also the reason. With a reason, an LLM can make judgments that fit the context even in unexpected cases.
 
-悪い例:
+Bad example:
 ```
-- コミット時は必ず `-m` オプションを使う
-```
-
-良い例:
-```
-- コミット時は `-m` オプションで完結させる（エディタ起動を伴う対話入力はこの環境で処理が止まるため）
+- Always use the `-m` option when committing
 ```
 
-### 命令口調を避ける
+Good example:
+```
+- Complete commits with the `-m` option (interactive input that opens an editor stalls in this environment)
+```
 
-`ALWAYS` / `NEVER` のような強い命令を多用しない。背景・目的・適用条件を説明する書き方の方が、モデルが境界ケースで適切に振る舞える。どうしても譲れない制約に限って強調する。
+### Avoid commanding tone
 
-### 具体例や対比を添える
+Do not overuse strong commands such as `ALWAYS` / `NEVER`. Explaining the background, purpose, and conditions of application lets the model behave appropriately in edge cases. Use emphasis only for constraints that truly cannot be compromised.
 
-抽象的なルールだけでなく、悪い例・良い例、あるいは「こういう時はこう」の対比を添えると、モデルがルールの適用範囲を判断しやすくなる。
+### Add concrete examples and contrasts
 
-## 新規 me- スキル作成を提案する場合
+Beyond abstract rules, adding bad/good examples or "in this case, do this" contrasts makes it easier for the model to judge the scope of a rule.
 
-新しいドメインで再利用したい規約・手順がまとまって出てきた場合、`skill-creator` スキルを使って `me-<domain>` として切り出すようユーザーに提案する。作成先は `~/dotfiles/unix/.claude/skills/me-<domain>/SKILL.md`。
+## When proposing a new me- skill
 
-## このスキル自身の更新について
+When conventions or procedures to reuse in a new domain emerge as a coherent set, propose to the user to extract them as `me-<domain>` using the `skill-creator` skill. Create it at `~/dotfiles/unix/.claude/skills/me-<domain>/SKILL.md`.
 
-このスキルを使っている最中に、判断フローや注意点で漏れ・誤りに気づいた場合は、
-同じ要領でこのスキル自身も更新する（`~/dotfiles/unix/.claude/skills/me-keep-ai-doc-up-to-date/SKILL.md`）。
+## Updating this skill itself
+
+If, while using this skill, you notice gaps or errors in the decision flow or notes,
+update this skill itself in the same way (`~/dotfiles/unix/.claude/skills/me-keep-ai-doc-up-to-date/SKILL.md`).
