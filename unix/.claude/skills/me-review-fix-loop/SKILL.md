@@ -1,6 +1,6 @@
 ---
 name: me-review-fix-loop
-description: 自分の変更を、実装の文脈を持たない別のエージェント（Desktop では別セッション、CLI では subagent）にレビューさせ、指摘を検証して直し、再レビューを頼むループを、重大な指摘が出なくなるまで回す。レビュー役は毎ラウンド新しく起動し、前のレビューや実装の経緯に引きずられないようにする。「レビューと修正をループして」「指摘がなくなるまで直して」「別エージェントにレビューさせて直して」「PR を出す前にしっかりレビューして」「review-fix loop」のような依頼や、push・PR 作成の前に変更を固めたいときに使う。GitHub 上の PR レビューコメントへの対応は対象外。
+description: 自分の変更を、実装の文脈を持たない別のエージェント（Desktop では別セッション、CLI では subagent）にレビューさせ、指摘を検証して直し、再レビューを頼むループを、重大な指摘が出なくなるまで回す。レビュー役は毎ラウンド新しく起動し、前のレビューや実装の経緯に引きずられないようにする。ループの後は push し、PR があれば GitHub Copilot にレビューを依頼して、指摘がなくなるまで直して push するループも回す。「レビューと修正をループして」「指摘がなくなるまで直して」「別エージェントにレビューさせて直して」「PR を出す前にしっかりレビューして」「Copilot のレビューまで回して」「review-fix loop」のような依頼や、push・PR 作成の前に変更を固めたいときに使う。人が付けた PR レビューコメントへの対応は対象外。
 ---
 
 # Review-fix loop
@@ -16,6 +16,7 @@ description: 自分の変更を、実装の文脈を持たない別のエージ�
 - **レビューの強さ**: `/code-review` に渡す effort。既定は `medium`。
 - **止める条件**: 既定は「新しいレビュー役が `important` の指摘を0件と返した」こと。
 - **ラウンドの上限**: 既定は5。
+- **Copilot のラウンドの上限**: 既定は3。
 
 ## 2. レビューを依頼する
 
@@ -58,12 +59,50 @@ description: 自分の変更を、実装の文脈を持たない別のエージ�
 - 同じ指摘について、修正役とレビュー役の判断が2ラウンド続けて食い違ったら、両方の言い分を添えてユーザーに判断を仰ぐ。
 - 直すたびに同じ箇所へ新しい `important` が出続けるなら、修正の前提を疑う。直し方を変える前に、その前提を書き出して確かめる。
 
-## 5. 報告する
+## 5. push して Copilot にレビューを頼む
 
-push や PR の作成はこのスキルではしない。最後にユーザーへ次を報告する。
+「4. 止める」の止める条件を満たして終えたときだけ進む。上限や食い違いで終えたときは、push せずに「6. 報告する」へ進む。
 
-- 最終の状態（ブランチ、commit）と、チェックの結果
-- ラウンドごとの記録
+### push する
+
+`git push -u origin HEAD` で push する。ブランチが default branch や保護ブランチなら、push してよいかユーザーに聞き、OK が出るまで push しない。
+
+### 前提を確かめる
+
+以下の `<owner>/<repo>` は `git remote get-url origin` から決め、`gh pr` には `-R <owner>/<repo>` を付ける。remote が SSH の別名（`git@<alias>:<owner>/<repo>`）だと、gh はリポジトリを推定できないためである。
+
+ブランチに open な PR がない（`gh pr view <branch> -R <owner>/<repo> --json number,state` が失敗するか、`state` が `OPEN` でない）なら、Copilot のループは飛ばして「6. 報告する」で理由を報告する。PR の作成はユーザーの確認が要るので、ここでは作らない。
+
+### ループを回す
+
+1. `gh pr edit <PR> -R <owner>/<repo> --add-reviewer "@copilot"` でレビューを依頼する。依頼済みでも、push のたびに付け直して再レビューを頼む。失敗したら（リポジトリで Copilot のコードレビューが使えない、GitHub Enterprise Server など）、ループをやめてエラーをそのまま報告する。
+2. push した commit への Copilot のレビューが付くまで待つ。次を `run_in_background: true` で実行し、終了の通知を待つ。ポーリングの間隔や回数を自分で刻まない。
+
+   ```sh
+   head=$(git rev-parse HEAD)
+   for _ in $(seq 60); do
+     ids=$(gh api --paginate "repos/<owner>/<repo>/pulls/<PR>/reviews" --jq ".[] | select(.user.login == \"copilot-pull-request-reviewer[bot]\" and .commit_id == \"$head\") | .id") || exit 2
+     [ -n "$ids" ] && { echo "$ids" | tail -n1; exit 0; }
+     sleep 30
+   done
+   exit 1
+   ```
+
+   出力がそのレビューの id になる。30分待ってもレビューが付かなければ（終了コード1）、`gh api` が失敗したら（終了コード2）、待つのをやめて「6. 報告する」で報告する。
+3. そのレビューのインラインコメントを `gh api --paginate "repos/<owner>/<repo>/pulls/<PR>/reviews/<review_id>/comments"` で取る。0件なら終える。指摘がなくても、Copilot は本文だけのレビューを付ける。
+4. 指摘を「3. 指摘を捌いて直す」と同じ基準で捌く。Copilot は severity を付けないので、直さないと困るものを `important`、そうでないものを `nit` として扱う。直したらチェックを通して commit し、push する。
+5. 指摘に返信し、直したものは resolve する。手順と扱いは `~/.claude/skills/me-gh-address-pr-comments/SKILL.md` の「コメントのフォーマット」と「返信と resolve の扱い」に従う。Copilot は AI エージェントなので、ユーザーに確認せずに返信してよい。
+6. 直したものがあれば 1. に戻る。直したものがなければ（すべて妥当でないと判断したら）、再レビューを頼んでも同じ指摘が返るだけなので終える。
+
+Copilot のラウンドの上限に達したら終える。同じ指摘を2ラウンド続けて採用しなかったら、その指摘と理由を添えてユーザーに判断を仰ぐ。
+
+## 6. 報告する
+
+PR の作成はこのスキルではしない。最後にユーザーへ次を報告する。
+
+- 最終の状態（ブランチ、commit、PR）と、チェックの結果
+- ラウンドごとの記録（Copilot のラウンドを含む）
+- Copilot のフェーズを飛ばした・途中でやめたときは、その理由
 - 直さなかった指摘（severity と理由）
 - 確かめていないこと
 
