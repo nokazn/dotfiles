@@ -6,9 +6,9 @@ user-invocable: false
 
 # Shell Script Guidelines
 
-## 必須ヘッダー
+## Required header
 
-すべての .sh ファイルに以下を先頭に記述する:
+Put the following at the top of every .sh file:
 
 ```bash
 #!/usr/bin/env bash
@@ -16,40 +16,40 @@ user-invocable: false
 set -euo pipefail
 ```
 
-## 変数宣言
+## Variable declarations
 
 ```bash
-# グローバル定数
+# Global constant
 readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# ローカル変数（関数内）
-local -r name="value"   # 読み取り専用
-local name="value"      # 変更可能
+# Local variables (inside functions)
+local -r name="value"   # read-only
+local name="value"      # mutable
 ```
 
-## Bash イディオム
+## Bash idioms
 
 ```bash
-# 条件分岐: [ ] ではなく [[ ]] を使う
+# Conditionals: use [[ ]], not [ ]
 [[ -n "$var" ]] && echo "not empty"
 [[ "$path" == *.sh ]] && shellcheck "$path"
 
-# コマンド置換: バッククォートではなく "$()" を使う
+# Command substitution: use "$()", not backticks
 result="$(command arg)"
 
-# スクリプトのディレクトリ取得
+# Get the script's directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# stdin からの読み取り（pipe 対応）
+# Read from stdin (pipe-friendly)
 while IFS= read -r line; do
   echo "$line"
 done
 ```
 
-## 関数
+## Functions
 
 ```bash
-# @param {string} - 引数の説明
+# @param {string} - description of the argument
 # @return {void}
 function my_function() {
   local -r input="$1"
@@ -58,22 +58,22 @@ function my_function() {
 }
 ```
 
-- 関数名はスネークケース
-- 変数は必ずクォート: `"$var"` (グロブ展開・単語分割を防ぐ)
+- Use snake_case for function names
+- Always quote variables: `"$var"` (prevents glob expansion and word splitting)
 
-## エラー処理
+## Error handling
 
 ```bash
-# コマンドの存在チェック
+# Check that a command exists
 if ! command -v jq >/dev/null 2>&1; then
   echo "jq is required" >&2
   exit 1
 fi
 
-# ファイルの存在チェック
+# Check that a file exists
 [[ -f "$file" ]] || { echo "File not found: $file" >&2; exit 1; }
 ```
 
 ## Lint
 
-編集後に `shellcheck <file>.sh` を実行する。
+Run `shellcheck <file>.sh` after editing.

@@ -1,91 +1,96 @@
 ---
 name: me-tdd-loop
-description: テストを書く役と実装する役を別のエージェント（Desktop では別セッション、CLI では subagent）に分け、仕様項目ごとに「失敗するテストを書く → 実装して通す」を繰り返して機能を作る。テスト役は実装を読まずに仕様だけからテストを書き、実装役はテストを書き換えずに通すので、実装者の思い込みがテストに入り込まない。「TDD で実装して」「テストと実装を分けて進めて」「テストファーストでループして」「仕様からテストを書いて実装させて」「blind test で作って」のような依頼のほか、仕様やチケットが決まっている機能をテストで固めながら作りたいときに使う。
+description: Split the test writer and the implementer into separate agents (separate sessions on Desktop, subagents on CLI) and build a feature by repeating "write a failing test, then implement to make it pass" for each spec item. The tester writes tests from the spec alone without reading the implementation, and the implementer makes them pass without rewriting them, so the implementer's assumptions do not leak into the tests. Use for requests such as 「TDD で実装して」「テストと実装を分けて進めて」「テストファーストでループして」「仕様からテストを書いて実装させて」「blind test で作って」, or when you want to build a feature with a settled spec or ticket while locking it down with tests.
+argument-hint: "[--push]"
 ---
 
 # TDD loop
 
-この会話（司会役）が、テスト役と実装役を交互に動かす。司会役はテストも実装も書かず、仕様の分解、受け渡し、各ターンの検証だけを受け持つ。役を分けるのは、同じ文脈で両方を書くと実装の都合に合わせたテストになり、仕様とのずれを見逃すためである。
+This conversation (the moderator) runs the tester and the implementer in turn. The moderator writes neither tests nor implementation; it only breaks down the spec, hands work over, and verifies each turn. Split the roles because writing both in the same context yields tests shaped by the implementation's convenience, which misses divergence from the spec.
 
-## 1. 準備する
+## 1. Prepare
 
-次を決める。会話・チケット・リポジトリから分かるものは自分で決め、分からないものだけユーザーに聞く。
+Decide the following. Decide what you can infer from the conversation, the ticket, and the repository yourself; ask the user only about the rest.
 
-- **仕様**: チケット、仕様書、Issue、ユーザーの説明。仕様がなければ司会役が下書きし、ユーザーの確認を取ってから始める。業務上の制約は推測で埋めない。
-- **仕様項目の一覧**: 仕様を、1回のテスト追加と実装で閉じる単位に分ける。順序は依存の少ないものから。
-- **テストの場所**: テストファイルを見分ける glob（例: `**/*.test.ts`、`tests/**`）。役の分離をこれで検査する。
-- **テストの実行コマンド**: 全体を流すコマンドと、1ファイルだけ流すコマンド。
-- **公開インターフェース**: テスト役に渡す、型・シグネチャ・CLI の `--help`・README など。新規機能でまだないなら、仕様から司会役が決めて渡す。
-- **ブランチ**: default branch 上なら作業ブランチを切る。
+- **Spec**: the ticket, spec document, issue, or the user's description. If there is no spec, the moderator drafts one and starts only after the user confirms it. Do not fill business constraints with guesses.
+- **List of spec items**: split the spec into units that each close with one test addition and one implementation. Order them from fewest dependencies.
+- **Test location**: a glob that identifies test files (e.g. `**/*.test.ts`, `tests/**`). Use it to check role separation.
+- **Test commands**: a command that runs the whole suite and a command that runs a single file.
+- **Public interface**: what to give the tester, such as types, signatures, a CLI's `--help`, or a README. For a new feature where none exists yet, the moderator defines it from the spec and passes it on.
+- **Branch**: if on the default branch, create a working branch.
 
-仕様項目の一覧は、ユーザーに見せてから始める。
+Show the list of spec items to the user before starting.
 
-## 2. 役を起動する
+## 2. Start the roles
 
-`mcp__ccd_session__start_session` が使えるか（ロード済み、または deferred tool に出ているか）で起動方法を変える。
+Choose how to start the roles based on whether `mcp__ccd_session__start_session` is available (loaded, or listed as a deferred tool).
 
-- **使える（Desktop）**: テスト役と実装役を、それぞれ別セッションとして同じメッセージで起動する。`initiation: "user_asked"`、`context: "fresh"`、`use_worktree: false`（司会役と同じチェックアウトを交互に使う。同時には書かないので衝突しない）、`name` は `tdd-tester` / `tdd-implementer`。対象のリポジトリがこのセッションのフォルダと違うなら、`cwd` にそのパスを渡す。自動で続いたターン（役のターン終了の通知で始まるターン）からは別のフォルダにセッションを起動できないので、両方の役はユーザーとのターンのうちに起動しておく。以降の受け渡しは `SendMessage` でセッション id に送り、相手のターン終了の通知を待つ。
-- **使えない（CLI など）**: `Agent` ツールで `general-purpose` の subagent を起動する。2ターン目以降は同じ subagent に `SendMessage` で続きを送る。
+- **Available (Desktop)**: start the tester and the implementer as separate sessions in the same message, with `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: false` (they use the same checkout as the moderator in turn; they never write at the same time, so they do not conflict), and `name` set to `tdd-tester` / `tdd-implementer`. If the target repository differs from this session's folder, pass its path as `cwd`. A turn that continued automatically (a turn started by the notification that a role's turn ended) cannot start a session in a different folder, so start both roles during a turn with the user. After that, hand work over by sending `SendMessage` to the session id, and wait for the notification that the other side's turn ended.
+- **Not available (CLI, etc.)**: start `general-purpose` subagents with the `Agent` tool. From the second turn on, send follow-ups to the same subagent via `SendMessage`.
 
-どちらの場合も、最初のメッセージに下の「テスト役への指示」「実装役への指示」をそのまま入れ、仕様と準備で決めたことを添える。
+In either case, put "Instructions for the tester" and "Instructions for the implementer" below verbatim into the first message, and add the spec and what you decided during preparation.
 
-### テスト役への指示
-
-```text
-あなたはテスト役です。仕様だけからテストを書きます。
-- 読んでよいもの: 仕様、既存のテストコード（書き方の慣習を合わせるため）、司会役が渡す公開インターフェース。
-- 読まないもの: 実装のソースコード、実装役のコミットの差分。実装を読むと、実装の都合に合わせたテストになるため。
-- 編集してよいのはテストファイル（<テストの glob>）だけです。
-- 依頼された仕様項目について、仕様を満たしていれば通り、満たしていなければ落ちるテストを書いてください。利用者から観測できる振る舞いを検証し、内部実装には依存しないでください。
-- 書いたら <1ファイル実行コマンド> で実行し、新しいテストが「仕様を満たしていないため」に落ちることを確認してください。構文エラーや import エラーで落ちているだけなら直してください（未実装の関数を import して落ちるのは可）。
-- 仕様があいまいな箇所は、もっとも妥当な解釈でテストを書き、その解釈を報告に書いてください。実装を読んで決めないでください。
-- `test:` で始まるメッセージで commit し、報告には「追加したテスト」「落ちることを確認した出力の要約」「仕様のあいまいな点と採った解釈」を書いてください。
-```
-
-### 実装役への指示
+### Instructions for the tester
 
 ```text
-あなたは実装役です。テスト役が書いた失敗するテストを通す実装を書きます。
-- テストファイル（<テストの glob>）は編集しないでください。テストが仕様と食い違っている、または実装不能だと考えたら、直さずに理由を報告してください。
-- 通すための最小の変更を選び、テストの値に合わせた分岐のような、テストだけを通すための実装はしないでください。仕様を満たす実装にしてください。
-- 依頼された仕様項目の範囲を超えて実装しないでください。先の項目まで実装すると、その項目のテストが書いた時点で通ってしまい、テストが効くかを確かめられなくなります。
-- <全体実行コマンド> で、既存のテストを含めて全部通ることを確認してください。
-- commit し、報告には「変更の要約」「テストの実行結果」「テストに対する異議（あれば）」を書いてください。
+You are the tester. You write tests from the spec alone.
+- You may read: the spec, existing test code (to match its conventions), and the public interface the moderator gives you.
+- Do not read: the implementation source code, or the diffs of the implementer's commits. Reading the implementation leads to tests shaped by its convenience.
+- Edit only test files (<test glob>).
+- For the requested spec item, write tests that pass if the spec is met and fail if it is not. Verify behavior observable by users, and do not depend on internal implementation.
+- After writing, run them with <single-file command> and confirm the new tests fail "because the spec is not met". If they fail only from syntax or import errors, fix that (failing because you import a function not yet implemented is fine).
+- Where the spec is ambiguous, write the test with the most reasonable interpretation and state that interpretation in your report. Do not decide by reading the implementation.
+- Commit with a message starting with `test:`, and in your report include "tests added", "summary of the output confirming they fail", and "ambiguities in the spec and the interpretation taken".
 ```
 
-## 3. 仕様項目ごとに回す
+### Instructions for the implementer
 
-各項目で次を繰り返す。
+```text
+You are the implementer. You write the implementation that makes the tester's failing tests pass.
+- Do not edit test files (<test glob>). If you think a test contradicts the spec or cannot be implemented, do not fix it; report the reason.
+- Choose the smallest change that makes them pass, and do not write implementation that only makes the tests pass, such as branches matched to test values. Write an implementation that meets the spec.
+- Do not implement beyond the requested spec item. If you implement later items, their tests will already pass when written, and it becomes impossible to confirm those tests work.
+- Confirm with <full-suite command> that everything passes, including existing tests.
+- Commit, and in your report include "summary of changes", "test results", and "objections to the tests (if any)".
+```
 
-1. **テストを依頼する。** テスト役に、仕様項目と、関係する公開インターフェースを送る。
-2. **赤を検証する。** 報告を鵜呑みにせず、司会役が自分で確かめる。
-   - `git diff --name-only <前の HEAD>..HEAD` がテストの glob に収まっていること
-   - テストを実行し、新しいテストが落ち、既存のテストは通ること
-   - 新しいテストのうち最初から通るものは、落ちることを確かめられていない。仕様を満たさない実装でも通ってしまわないかをテスト役に確かめさせ、確かめられなければ最終報告に「赤を確認していないテスト」として載せる
-   - 外れていたら、何が外れたかをテスト役に返してやり直させる
-   - 役が権限の判定で commit を拒否されたら、司会役が代わりに commit せず、拒否された操作と理由をユーザーに伝えて判断を仰ぐ。緑の検証でも同じ
-3. **実装を依頼する。** 実装役に、新しいテストのファイル名と、仕様項目を送る。テスト役の報告にある「仕様の解釈」も添える。
-4. **緑を検証する。**
-   - 変更ファイルにテストの glob に当たるものがないこと。あれば変更を取り消させる
-   - 全体のテストが通ること
-5. **異議を捌く。** 実装役がテストに異議を出したら、仕様に照らして司会役が判断する。テストが誤りならテスト役に直させる。仕様が決めていない点ならユーザーに聞く。
-6. 次の項目に進む。
+## 3. Loop over spec items
 
-### 止まって相談する場面
+For each item, repeat the following.
 
-- 同じテストを、実装役が2回続けて通せなかった。3回目の実装を頼む前に、その2回が共通して置いていた前提（テストの読み方、仕様の解釈、環境）を書き出し、直接確かめる。それでも決まらなければユーザーに聞く。
-- テスト役と実装役の主張が、同じ点で2往復した。両方の言い分を添えてユーザーに返す。
-- 仕様の解釈が、業務上の判断を要する。
+1. **Request tests.** Send the tester the spec item and the relevant public interface.
+2. **Verify red.** Do not take the report at face value; the moderator checks it directly.
+   - `git diff --name-only <previous HEAD>..HEAD` stays within the test glob
+   - Run the tests: the new tests fail and the existing tests pass
+   - Any new test that passes from the start has not been confirmed to fail. Have the tester confirm that an implementation not meeting the spec would not also pass it; if that cannot be confirmed, list it in the final report as "tests not confirmed red"
+   - If anything is off, tell the tester what was off and have them redo it
+   - If a role's commit is refused by a permission check, the moderator does not commit in its place; tell the user the refused operation and the reason, and ask them to decide. The same applies when verifying green
+3. **Request the implementation.** Send the implementer the new test file names and the spec item. Also include the "interpretation of the spec" from the tester's report.
+4. **Verify green.**
+   - No changed file matches the test glob. If any does, have the change reverted
+   - The whole test suite passes
+5. **Handle objections.** If the implementer objects to a test, the moderator judges it against the spec. If the test is wrong, have the tester fix it. If the spec does not decide the point, ask the user.
+6. Move on to the next item.
 
-## 4. 仕上げる
+### When to stop and consult
 
-全項目が終わったら、テスト役に「仕様のうち、まだテストで押さえていない振る舞い」を1回だけ洗い出させる。見つかったものは、追加の仕様項目として同じ手順で回すか、ユーザーに見せて判断を仰ぐ。
+- The implementer failed to make the same test pass twice in a row. Before requesting a third implementation, write down the premises the two attempts shared (how they read the test, how they interpreted the spec, the environment) and verify them directly. If that still does not settle it, ask the user.
+- The tester and the implementer went back and forth twice on the same point. Return it to the user with both sides' arguments.
+- Interpreting the spec requires a business decision.
 
-最後にユーザーへ次を報告する。
+## 4. Finish
 
-- 仕様項目ごとの結果（追加したテスト、実装の commit）
-- 最終のテスト実行結果（コマンドと出力の要約）
-- 仕様のあいまいな点と、採った解釈
-- 残した課題
+When all items are done, have the tester identify, once only, "behaviors in the spec not yet covered by tests". Run anything found as additional spec items through the same procedure, or show it to the user and ask them to decide.
 
-Desktop で起動したセッションは、アーカイブしてよいかユーザーに聞いてから片付ける。
+At the end, report the following to the user.
+
+- Results per spec item (tests added, implementation commits)
+- Final test run results (command and summary of output)
+- Ambiguities in the spec and the interpretations taken
+- Remaining issues
+
+Before cleaning up sessions started on Desktop, ask the user whether they may be archived.
+
+## 5. Push and clean up (only with `--push`)
+
+If the arguments include `--push` and the whole test suite passes, push with `git push -u origin HEAD` (if the branch is the default branch or a protected branch, ask the user first). Then follow the `--pushed` procedure in `~/.claude/skills/me-cleanup/SKILL.md`. Read the file instead of invoking the skill, because it disables model invocation. This skill does not create PRs, so a worktree whose branch has no PR is kept and reported.

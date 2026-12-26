@@ -1,40 +1,40 @@
 ---
 name: me-gh-sync-pr-conflicts
-description: 自分の open な PR のうち、ベースブランチと conflict しているものを最新化して解消する。ベースが default branch でない PR（積み上げ PR）は、親から順に解消する。定期実行（1日1回）のほか、「自分の PR の conflict を直して」「PR を最新化して」と頼まれたときに使う。
+description: Update your own open PRs that conflict with their base branch and resolve the conflicts. For PRs whose base is not the default branch (stacked PRs), resolve from the parent down. Use for scheduled runs (once a day), and when asked 「自分の PR の conflict を直して」「PR を最新化して」.
 ---
 
 # gh-sync-pr-conflicts
 
-自分の PR を、ベースブランチの最新に追従させる。
-この skill を呼んだこと自体が、merge と push の指示になる。ユーザーへの確認は挟まない。
+Bring your own PRs up to date with the latest base branch.
+Invoking this skill is itself the instruction to merge and push. Do not stop to confirm with the user.
 
-## 対象
+## Targets
 
 ```bash
 gh pr list --author @me --state open --json number,headRefName,baseRefName,mergeStateStatus
 ```
 
-`mergeStateStatus` が `DIRTY`（conflict あり）の PR が対象。
-`baseRefName` が default branch でない PR は、親の PR（`headRefName` が自分の `baseRefName` と一致するもの）を先に処理する。
-親を更新したら、conflict の有無にかかわらず、その子も親の新しい先頭を取り込む。
+Target PRs whose `mergeStateStatus` is `DIRTY` (has conflicts).
+For a PR whose `baseRefName` is not the default branch, process the parent PR (the one whose `headRefName` matches this PR's `baseRefName`) first.
+After updating a parent, have its children merge in the parent's new head, whether or not they conflict.
 
-## 方針
+## Policy
 
-- 最新化は **merge**。rebase はしない（`pull.rebase = false` で運用しているため）。
-- push は `git ps`。force push はしない。
-- conflict を解消したら、`git ac` で conflict マーカーの残りを検出しながら stage する。
-- 作業ツリーに未コミットの変更があるときは、その checkout では作業しない。`git worktree add` で別の作業場所を作る。
+- Update with **merge**. Do not rebase (the setup uses `pull.rebase = false`).
+- Push with `git ps`. Do not force push.
+- After resolving conflicts, stage with `git ac`, which detects leftover conflict markers.
+- If the working tree has uncommitted changes, do not work in that checkout. Create a separate work location with `git worktree add`.
 
-## 止める条件
+## When to stop
 
-次のどれかに当たった PR は、`git merge --abort` して push せず、報告に回す。その PR の子も処理しない。
+For a PR that hits any of the following, run `git merge --abort`, do not push, and put it in the report. Do not process that PR's children either.
 
-- conflict の解消に、仕様や意図の判断が要る（どちらの変更を残すか決められない）
-- 解消後に、そのリポジトリのテストや lint が落ちる
+- Resolving the conflict requires a judgment about spec or intent (you cannot decide which change to keep)
+- After resolving, the repository's tests or lint fail
 
-推測で解消して push するより、止めて報告するほうを優先する。
+Prefer stopping and reporting over resolving by guess and pushing.
 
-## 報告
+## Report
 
 ```
 ## 最新化した PR

@@ -39,15 +39,15 @@ const userId = process.getuid?.();
 function usage(): string {
   const command = basename(process.argv[1] ?? "cleanup.ts");
   return `Usage:
-  ${command} report [category...]   削除候補とサイズを表示する（何も消さない）
-  ${command} run <category...>      カテゴリ単位で削除する
-  ${command} delete-tmp <path...>   tmp 直下のエントリを個別に削除する
-  ${command} categories             カテゴリ一覧と利用可否を表示する
+  ${command} report [category...]   Show deletion candidates and their sizes (deletes nothing)
+  ${command} run <category...>      Delete by category
+  ${command} delete-tmp <path...>   Delete individual top-level entries under tmp
+  ${command} categories             List categories and whether each is available
 
 Categories: ${CATEGORIES.join(" ")}
 
-report の出力は TSV: category, size_kb, size, target, note
-survey は削除対象外の大きなものを報告するだけで、run できない`;
+report outputs TSV: category, size_kb, size, target, note
+survey only reports large items that are not deletion targets; it cannot be run`;
 }
 
 function log(message: string): void {
@@ -58,7 +58,7 @@ function has(command: string): boolean {
   return Bun.which(command) !== null;
 }
 
-// プロジェクト配下で実行すると toolchain や packageManager の指定を拾うため、中立なディレクトリで実行する
+// Run in a neutral directory, because running inside a project picks up its toolchain or packageManager settings
 function neutral(strings: TemplateStringsArray, ...expressions: unknown[]) {
   return $(strings, ...(expressions as never[]))
     .cwd("/")
@@ -103,7 +103,7 @@ async function sizeInKilobytes(path: string): Promise<number> {
 
 type Visit = { path: string; depth: number; stats: Stats };
 
-/** find と同じくシンボリックリンクはたどらず、読めないディレクトリは黙って飛ばす */
+/** Like find, does not follow symlinks and silently skips unreadable directories */
 async function* walk(path: string, maxDepth = Number.POSITIVE_INFINITY, depth = 0): AsyncGenerator<Visit> {
   const stats = await lstatOrNull(path);
   if (stats === null) {
@@ -137,7 +137,7 @@ async function containsSocket(path: string): Promise<boolean> {
   return false;
 }
 
-/** @returns git リポジトリの状態。消すと失われうるものがなければ空文字 */
+/** @returns The state of the git repositories; an empty string if nothing could be lost by deleting */
 async function describeGitRisk(path: string): Promise<string> {
   const notes: string[] = [];
   for await (const visit of walk(path, 3)) {
@@ -146,7 +146,7 @@ async function describeGitRisk(path: string): Promise<string> {
     }
     const repository = dirname(visit.path);
     if (visit.stats.isFile()) {
-      // ディレクトリだけ消すと本体側に worktree 登録が残り、prune しか消す手段がなくなる
+      // Deleting only the directory leaves the worktree registered in the main repository, and prune becomes the only way to remove it
       notes.push(`git-worktree:${repository}`);
       continue;
     }
@@ -181,7 +181,7 @@ async function listOpenPaths(): Promise<string[]> {
   }
   const processIds = await readdir("/proc").catch(() => null);
   if (processIds === null) {
-    log("lsof も /proc もないため使用中ファイルを判定できない");
+    log("cannot detect in-use files: neither lsof nor /proc is available");
     process.exit(1);
   }
   const links = await Promise.all(
@@ -236,7 +236,7 @@ async function* scanTmp(): AsyncGenerator<Row> {
   }
 }
 
-// 専用カテゴリで消せるキャッシュは user-cache に重ねて出さない
+// Caches that a dedicated category can delete are not listed again under user-cache
 async function listDedicatedCacheNames(): Promise<Set<string>> {
   const candidates: [Category, string[]][] = [
     ["brew", ["Homebrew"]],
@@ -326,17 +326,17 @@ function runtimeVersionDirectories(): Promise<string[]> {
 async function* reportDockerImages(): AsyncGenerator<Row> {
   const format = "{{range .Images}}{{println .Containers .UniqueSize}}{{end}}";
   const { count, totalKilobytes } = sumUnreferencedDockerSizes(await outputOf($`docker system df -v --format ${format}`));
-  // system df の Reclaimable は使用中イメージと共有するレイヤまで数えるので、イメージ固有分を積み上げる
+  // system df's Reclaimable also counts layers shared with in-use images, so sum each image's unique size instead
   yield {
     category: "docker-image",
     sizeInKilobytes: totalKilobytes,
     target: `${count} images not used by any container`,
-    note: "image prune -a。共有レイヤの分だけ実際はもう少し空く",
+    note: "image prune -a; actually frees a bit more, by the shared layers",
   };
 }
 
 async function* reportDockerBuildCache(): AsyncGenerator<Row> {
-  // Reclaimable は共有扱いのキャッシュを数えないが、builder prune -a はそれも含めて全部消すので Size を使う
+  // Reclaimable does not count cache treated as shared, but builder prune -a deletes all of it, so use Size
   const format = "{{.Type}}\\t{{.Size}}";
   yield {
     category: "docker-build-cache",
@@ -346,7 +346,7 @@ async function* reportDockerBuildCache(): AsyncGenerator<Row> {
   };
 }
 
-// 削除カテゴリに含めないが容量を食っているものを、ユーザーが判断できるよう並べる
+// List space-consuming items outside the deletion categories, so the user can decide on them
 async function* reportSurvey(): AsyncGenerator<Row> {
   yield* rowsForPaths("survey", "language runtime versions", await runtimeVersionDirectories());
   yield* rowsForPaths("survey", "Playwright browsers", [join(userCacheRoot(), "ms-playwright")]);
@@ -363,7 +363,7 @@ async function* reportSurvey(): AsyncGenerator<Row> {
         category: "survey",
         sizeInKilobytes: totalKilobytes,
         target: `${count} docker volumes not used by any container`,
-        note: "DB などのデータが入っていることがある",
+        note: "may contain data such as databases",
       };
     }
   }
@@ -442,7 +442,7 @@ async function* reportCategory(category: Category): AsyncGenerator<Row> {
         category: "nix",
         sizeInKilobytes: null,
         target: "nix store",
-        note: `nix-collect-garbage --delete-older-than ${thresholds.nixDays}d (古い世代へ rollback できなくなる)`,
+        note: `nix-collect-garbage --delete-older-than ${thresholds.nixDays}d (you can no longer roll back to old generations)`,
       };
       return;
     case "xcode":
@@ -460,17 +460,17 @@ async function removeAll(paths: readonly string[]): Promise<void> {
 async function deleteTmpEntry(path: string): Promise<boolean> {
   const parent = await canonicalDirectory(dirname(path));
   if (parent === null || !(await listTmpRoots()).includes(parent)) {
-    log(`skip (tmp 直下ではない): ${path}`);
+    log(`skip (not directly under tmp): ${path}`);
     return false;
   }
   const entry = join(parent, basename(path));
   const stats = await lstatOrNull(entry);
   if (stats === null || !isOwned(stats)) {
-    log(`skip (自分の所有ではない): ${entry}`);
+    log(`skip (not owned by you): ${entry}`);
     return false;
   }
   if (await isInUse(entry)) {
-    log(`skip (使用中): ${entry}`);
+    log(`skip (in use): ${entry}`);
     return false;
   }
   await removeAll([entry]);
@@ -574,7 +574,7 @@ async function main(argv: readonly string[]): Promise<void> {
       }
       for (const category of validateCategories(rest)) {
         if (category === "survey") {
-          log(`skip (survey は報告のみ): ${category}`);
+          log(`skip (survey is report-only): ${category}`);
           continue;
         }
         if (!(await isAvailable(category))) {
