@@ -146,6 +146,9 @@ function _fd() {
 	local -a home_excludes=()
 	if [[ "${OSTYPE}" == darwin* ]] && [[ "${2:-.}" -ef "${HOME}" ]]; then
 		home_excludes=(
+			--exclude 'Library'
+			--exclude 'Applications'
+			--exclude 'Google Drive'
 			--exclude '/Documents'
 			--exclude '/Movies'
 			--exclude '/Music'
@@ -154,9 +157,6 @@ function _fd() {
 	fi
 	fd \
 		--maxdepth 5 \
-		--exclude 'Library' \
-		--exclude 'Applications' \
-		--exclude 'Google Drive' \
 		"${home_excludes[@]}" \
 		"$@"
 }
