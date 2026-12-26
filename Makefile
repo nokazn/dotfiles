@@ -40,10 +40,11 @@ remove-tools/nix/user: _print-goodbye # Uninstall nix for user environment (See 
 	$(NIX) shell --inputs-from . home-manager \
 		--command sh -c "home-manager uninstall"
 	if [[ -f /nix/nix-installer ]]; then \
-		sudo /nix/nix-installer uninstall; \
+		sudo /nix/nix-installer uninstall && [[ ! -e /nix/nix-installer ]] || { echo "❌ Nix has not been uninstalled."; exit 1; }; \
 		rm -rf ~/{.nix-channels,.nix-defexpr,.nix-profile,.config/nixpkgs,.config/nix,.config/home-manager}; \
 	else \
 		echo "❌ nix-installer does not exist."; \
+		exit 1; \
 	fi
 	@echo "✅ Nix has been uninstalled successfully!"
 
