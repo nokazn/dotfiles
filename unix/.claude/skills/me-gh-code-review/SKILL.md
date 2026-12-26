@@ -1,60 +1,60 @@
 ---
 name: me-gh-code-review
-description: GitHub の PR をレビューし、ask / must / should / better / imo / nits（必要に応じて security を付加）のラベル付きインラインコメントを、submit せず pending review（下書き）として追加する。ユーザーが内容を確認して OK を出してから、REQUEST_CHANGES / COMMENT / APPROVE のいずれかで submit する。「この PR レビューして」「#123 見て」「レビューコメント付けて」「PR の URL を渡されてレビューを頼まれた」ときに使う。自分の PR のセルフレビューを頼まれた場合も使う。
+description: Review a GitHub PR and add inline comments labeled ask / must / should / better / imo / nits (plus security when needed) as a pending review (draft), without submitting. Submit as REQUEST_CHANGES / COMMENT / APPROVE only after the user checks the content and gives OK. Use when asked 「この PR レビューして」「#123 見て」「レビューコメント付けて」, or when given a PR URL and asked to review it. Also use when asked to self-review your own PR.
 ---
 
 # gh-code-review
 
-PR をレビューし、コメントを下書きとして積んでから、ユーザーの承認を得て submit するワークフロー。
-submit すると作者に通知が飛び、取り消せない。だから下書きの段階でユーザーに見てもらう。
+A workflow that reviews a PR, stacks comments as a draft, and submits after the user approves.
+Submitting notifies the author and cannot be undone. So have the user look at it while it is still a draft.
 
-コメントのラベルは [references/review-labels.md](references/review-labels.md) に従う。レビューを始める前に読む。
+Follow [references/review-labels.md](references/review-labels.md) for comment labels. Read it before starting the review.
 
-## 1. PR を把握する
+## 1. Understand the PR
 
-PR 番号・URL が渡されなければ、現在のブランチの PR を対象にする。
+If no PR number or URL is given, target the PR of the current branch.
 
 ```bash
 gh pr view <pr> --json number,url,title,body,author,baseRefName,headRefName,headRefOid,closingIssuesReferences,reviews
 gh pr diff <pr>
-gh api repos/{owner}/{repo}/pulls/<pr>/comments   # 既存のインラインコメント
-gh api user --jq .login                            # 自分のログイン名
+gh api repos/{owner}/{repo}/pulls/<pr>/comments   # existing inline comments
+gh api user --jq .login                            # your own login name
 ```
 
-- 仕様は PR 本文と `closingIssuesReferences` の issue から読み取る。ここで分からない仕様は、レビューで `ask` にする根拠になる。
-- 既存のコメントと同じ指摘は重ねない。
-- 差分だけで判断できないときは、周辺のコードを読む。ローカルにリポジトリがあれば `git fetch origin pull/<pr>/head` してから `git show FETCH_HEAD:<path>` で読む。作業ツリーは切り替えない。
+- Read the spec from the PR body and the issues in `closingIssuesReferences`. Any spec you cannot determine here is grounds for an `ask` in the review.
+- Do not repeat a point an existing comment already makes.
+- When the diff alone is not enough to judge, read the surrounding code. If the repository is available locally, run `git fetch origin pull/<pr>/head`, then read with `git show FETCH_HEAD:<path>`. Do not switch the working tree.
 
-## 2. レビューする
+## 2. Review
 
-差分の各変更について、バグ・仕様との整合・セキュリティ・UI/UX・規約・保守性の順に見る。
-リポジトリに規約（`CLAUDE.md`、`CONTRIBUTING.md`、lint 設定、`tcj-*-coding-guidelines` などのスキル）があれば、それを基準にする。
-バグを報告するかどうかは `~/.claude/CLAUDE.md` の「Code review」の分類で決める。報告対象外のバグは下書きに積まず、ステップ 4 でユーザーに補足として伝える。
+For each change in the diff, check in this order: bugs, consistency with the spec, security, UI/UX, conventions, maintainability.
+If the repository has conventions (`CLAUDE.md`, `CONTRIBUTING.md`, lint config, skills such as `tcj-*-coding-guidelines`), use them as the standard.
+Decide whether to report a bug using the classification in "Code review" in `~/.claude/CLAUDE.md`. Do not add bugs outside the reporting criteria to the draft; tell the user about them as a supplementary note in step 4.
 
-指摘ごとにラベルを1つ選ぶ（`security` は付加）。コメント本文は次のように書く。
+Pick one label per finding (`security` is added on top). Write the comment body as follows.
 
-- 1コメント1指摘、1〜2文。先頭に問題を書き、続けて直し方を書く。
-- 根拠（再現条件、規約の該当箇所）は、指摘の理解に必要なときだけ1文で添える。
-- コードを読めば分かることの言い換え、前置き、クッション言葉、褒め言葉は書かない。
-- 小さく具体的な修正案は ```` ```suggestion ```` ブロックで示す。作者がそのまま取り込める。
-- PR 本文やコードと同じ言語で書く。
-- 問題が見つからなかった観点を列挙しない。コメントは指摘だけにする。
+- One finding per comment, 1–2 sentences. State the problem first, then how to fix it.
+- Add the rationale (reproduction conditions, the relevant convention) in one sentence only when it is needed to understand the finding.
+- Do not write restatements of what the code already shows, preambles, softening phrases, or praise.
+- Show small, concrete fixes in a ```` ```suggestion ```` block. The author can apply it as is.
+- Write in the same language as the PR body and code.
+- Do not list aspects where you found no problems. Comments contain findings only.
 
-## 3. 下書き（pending review）として追加する
+## 3. Add as a draft (pending review)
 
-`event` を指定せずにレビューを作ると、submit されない pending review になる。pending の内容は自分にしか見えない。
+Creating a review without `event` makes a pending review that is not submitted. Only you can see pending content.
 
-先に、自分の pending review がすでにないか確かめる。pending review は1つの PR につき1人1つしか作れない。
+First check whether you already have a pending review. GitHub allows only one pending review per person per PR.
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/<pr>/reviews \
   --jq '.[] | select(.state == "PENDING") | {id, user: .user.login}'
 ```
 
-自分の pending review があれば、ユーザーに「既存の下書きを削除して作り直すか、そのまま見るか」を聞く。黙って削除しない。
+If you have a pending review, ask the user whether to delete the existing draft and recreate it, or keep it and look at it. Do not delete it silently.
 
-コメントを JSON で組み立てて作成する。`line` は変更後のファイルの行番号で、diff の hunk に含まれる行しか指定できない。
-hunk 外の指摘や PR 全体への指摘は、`body` にまとめる。
+Build the comments as JSON and create the review. `line` is the line number in the changed file, and only lines inside a diff hunk can be specified.
+Put findings outside a hunk, or about the PR as a whole, in `body`.
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/<pr>/reviews --method POST --input - <<'EOF'
@@ -69,10 +69,10 @@ gh api repos/{owner}/{repo}/pulls/<pr>/reviews --method POST --input - <<'EOF'
 EOF
 ```
 
-## 4. ユーザーに確認してもらう
+## 4. Have the user check it
 
-追加したコメントを、重いラベル順（must → should → ask → better → imo → nits）に一覧にして見せる。
-PR の URL も添え、GitHub の Files changed タブで下書きを直接確認できることを伝える。
+Show the added comments as a list, ordered by label weight (must → should → ask → better → imo → nits).
+Include the PR URL, and tell the user they can check the draft directly in the GitHub Files changed tab.
 
 ```
 | ラベル | 場所 | 指摘 |
@@ -81,14 +81,14 @@ PR の URL も添え、GitHub の Files changed タブで下書きを直接確�
 | should | src/list.tsx:18 | 0 件のとき例外になる |
 ```
 
-あわせて submit の種類を提案する。
+Also propose the submit type.
 
-- `must` がある → `REQUEST_CHANGES`
-- `must` はないが指摘がある → `COMMENT`
-- 指摘がない → `APPROVE`
-- 自分の PR → `COMMENT` しか選べない
+- There is a `must` → `REQUEST_CHANGES`
+- No `must`, but there are findings → `COMMENT`
+- No findings → `APPROVE`
+- Your own PR → only `COMMENT` is available
 
-修正を頼まれたら、下書きのコメントを直接編集・削除する。
+If asked to revise, edit or delete the draft comments directly.
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/<pr>/reviews/<review_id>/comments --jq '.[] | {id, path, line, body}'
@@ -96,15 +96,15 @@ gh api repos/{owner}/{repo}/pulls/comments/<comment_id> --method PATCH -f body="
 gh api repos/{owner}/{repo}/pulls/comments/<comment_id> --method DELETE
 ```
 
-## 5. submit する
+## 5. Submit
 
-ユーザーが submit の種類を含めて明示的に OK を出してから実行する。「内容は良さそう」のような感想は submit の許可として扱わず、種類を確認する。
+Run this only after the user gives an explicit OK that includes the submit type. Do not treat an impression like "the content looks good" as permission to submit; confirm the type.
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/<pr>/reviews/<review_id>/events --method POST \
-  -f event=<REQUEST_CHANGES|COMMENT|APPROVE> -f body="<全体コメント>"
+  -f event=<REQUEST_CHANGES|COMMENT|APPROVE> -f body="<overall comment>"
 ```
 
-`REQUEST_CHANGES` と `COMMENT` は `body` が必須なので、指摘の件数と主な must / should を1〜2行でまとめて書く。
+`REQUEST_CHANGES` and `COMMENT` require `body`, so summarize the number of findings and the main must / should items in 1–2 lines.
 
-submit 後、レビューの URL を返す。
+After submitting, return the review URL.

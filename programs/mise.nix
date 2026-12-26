@@ -11,5 +11,6 @@
     bun = "latest";
     go = "latest";
     uv = "latest";
+    python = "3.12";
   };
 }
