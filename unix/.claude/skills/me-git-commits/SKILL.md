@@ -52,13 +52,13 @@ git diff           # unstaged
 
 ### 2. Run the commit
 
-If the branch name contains `/`, take the prefix (the part before `/`) and treat it as an ID only if it contains both letters and digits (e.g. `PJ-123/add-feature` → `PJ-123`):
+Treat the branch name segment just before the last `/` as an ID only if it contains a digit (e.g. `feat/PJ-123/add-login` or `PJ-123/add-login` → `PJ-123`, `feat/add-login` → none):
 
 ```bash
-git symbolic-ref --short HEAD | sed 's|/.*||'
+git symbolic-ref --short HEAD | awk -F/ 'NF > 1 && $(NF-1) ~ /[0-9]/ { print $(NF-1) }'
 ```
 
-If it is an ID, add it as the second line when committing:
+If there is an ID, add it as the second line when committing (write a digits-only issue number as `Refs #123`):
 
 ```bash
 # When there is an ID
