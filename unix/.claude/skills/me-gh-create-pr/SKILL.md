@@ -127,7 +127,7 @@ Generate the body in the following format:
 
 Put the URL of the ticket the work is based on at the top of Why・背景, so reviewers can trace the requirements and history.
 
-- Look for the ticket URL or ID in the conversation, commit messages, and branch name. The ID before `/` in the branch name (e.g. `PJ135`, `TASK-T32289`) is often the ticket ID.
+- Look for the ticket URL or ID in the conversation, commit messages, and branch name. The branch name segment just before the last `/` (e.g. `PJ-123` in `feat/PJ-123/add-login`) is often the ticket ID if it contains a digit.
 - If the URL is known, include it as is. If only the ID is known and not the URL, do not guess and build a URL; ask the user.
 - If no ticket is found, ask the user whether there is a linked ticket. If they say there is none, write 「チケット: なし」.
 
@@ -185,10 +185,10 @@ git push -u origin HEAD
 
 If no PR exists yet, create one.
 Unless told otherwise, create it as a Draft.
-If the part of the branch name before `/` mixes letters and digits, treat it as an ID and prefix the concise title with `[ID] ` (e.g. `PJ-123/add-feature` → `[PJ-123]`):
+If the branch name segment just before the last `/` contains a digit, treat it as an ID and prefix the concise title with `[ID] ` (e.g. `feat/PJ-123/add-login` or `PJ-123/add-login` → `[PJ-123]`, `feat/123/add-login` → `[#123]`):
 
 ```bash
-git symbolic-ref --short HEAD | sed 's|/.*||'
+git symbolic-ref --short HEAD | awk -F/ 'NF > 1 && $(NF-1) ~ /[0-9]/ { print $(NF-1) }'
 ```
 
 Pass the body to PR creation via heredoc. **Use a single-quoted heredoc (`<<'EOF'`)**, so write backticks in the body **as is, without escaping**. If you mistakenly escape them with `\`, a literal `\` stays in the output and it does not render as code on GitHub:
