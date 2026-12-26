@@ -2,6 +2,7 @@
 name: me-gh-address-pr-comments
 description: Use when the user wants to fetch GitHub PR review comments and address them. Fetches inline code review comments and general PR comments using gh CLI, classifies each comment with the review labels shared with me-gh-code-review (ask / must / should / better / imo / nits, plus security), fixes definitive issues, and judges the validity of opinion-based suggestions (better / imo) before acting.
 disable-model-invocation: true
+argument-hint: "[<PR>] [--loop]"
 ---
 
 # gh-address-pr-comments
@@ -87,6 +88,14 @@ FOR each comment:
 4. **Report when done** — state clearly what you fixed and what you held, and ask the user whether it is OK
 5. **Push to the remote branch** — push with `git ps`
 6. **Tell the reviewer what was done via a comment on GitHub** — leave a comment saying which commit addressed it. Whether confirmation is needed and how to resolve depend on the commenter (see "Replying and resolving" below)
+
+## Looping on bot reviews (`--loop`)
+
+When the arguments include `--loop`, repeat re-review → fix for reviews by bots such as Copilot. Comments by humans are addressed only once, by the normal flow.
+
+1. Address the existing comments up to replying and resolving. For bot findings, push without the confirmation in step 4 above. If you fixed no bot finding, finish.
+2. Follow "Run the loop" in `~/.claude/skills/me-review-fix-loop/SKILL.md`, including its end conditions and the default Copilot round limit. Where it says to report in "6. Report", use the format below.
+   - For a bot other than Copilot, request the re-review in the way that bot supports, and replace the login in the wait script with that bot's. If the bot has no way to request one and does not review on push, stop and report it.
 
 ## Report format
 
