@@ -139,11 +139,13 @@ function falias() {
 	aliases | fzf -q "$1"
 }
 
+# @param {string} - search pattern
+# @param {string} - search root (default: current directory)
+# @param {...string} - fd options
 function _fd() {
-	local -a os_excludes=()
-	if [[ "${OSTYPE}" == darwin* ]]; then
-		# Anchored with "/" so that same-named directories inside projects stay searchable
-		os_excludes=(
+	local -a home_excludes=()
+	if [[ "${OSTYPE}" == darwin* ]] && [[ "${2:-.}" -ef "${HOME}" ]]; then
+		home_excludes=(
 			--exclude '/Documents'
 			--exclude '/Movies'
 			--exclude '/Music'
@@ -155,7 +157,7 @@ function _fd() {
 		--exclude 'Library' \
 		--exclude 'Applications' \
 		--exclude 'Google Drive' \
-		"${os_excludes[@]}" \
+		"${home_excludes[@]}" \
 		"$@"
 }
 
@@ -220,7 +222,7 @@ function fbroot() {
 		shift
 	fi
 	local -r dir="$(
-		_fd -t d "" "${1:-.}" | fzf -q "$2"
+		_fd "" "${1:-.}" -t d | fzf -q "$2"
 	)"
 	if [[ -n "${dir}" ]] && [[ -d "${dir}" ]]; then
 		broot "${dir}" "$@"
