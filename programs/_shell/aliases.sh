@@ -140,11 +140,22 @@ function falias() {
 }
 
 function _fd() {
+	local -a os_excludes=()
+	if [[ "${OSTYPE}" == darwin* ]]; then
+		# Anchored with "/" so that same-named directories inside projects stay searchable
+		os_excludes=(
+			--exclude '/Documents'
+			--exclude '/Movies'
+			--exclude '/Music'
+			--exclude '/Pictures'
+		)
+	fi
 	fd \
 		--maxdepth 5 \
 		--exclude 'Library' \
 		--exclude 'Applications' \
 		--exclude 'Google Drive' \
+		"${os_excludes[@]}" \
 		"$@"
 }
 
