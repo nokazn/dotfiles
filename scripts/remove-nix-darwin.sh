@@ -25,8 +25,8 @@ function uninstall_manually() {
 	sudo launchctl unload /Library/LaunchDaemons/org.nixos.darwin-store.plist &&
 		sudo rm /Library/LaunchDaemons/org.nixos.darwin-store.plist
 
-	for u in $(sudo dscl . -delete /Groups/nixbld | grep nixbld); do
-		sudo dscl . -list "/Groups/${u}"
+	for u in $(sudo dscl . -list /Groups | grep nixbld); do
+		sudo dscl . -delete "/Groups/${u}"
 	done
 	for u in $(sudo dscl . -list /Users | grep _nixbld); do
 		sudo dscl . -delete "/Users/${u}"
@@ -70,7 +70,7 @@ function uninstall_manually() {
 function main() {
 	remove_nix_darwin
 
-	case $1 in
+	case "${1:-}" in
 	--manual)
 		uninstall_manually
 		;;

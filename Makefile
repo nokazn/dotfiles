@@ -42,7 +42,7 @@ remove-tools/nix/user: _print-goodbye # Uninstall nix for user environment (See 
 	if [[ -f /nix/nix-installer ]]; then \
 		sudo /nix/nix-installer uninstall; \
 		rm -rf ~/{.nix-channels,.nix-defexpr,.nix-profile,.config/nixpkgs,.config/nix,.config/home-manager}; \
-	else
+	else \
 		echo "❌ nix-installer does not exist."; \
 	fi
 	@echo "✅ Nix has been uninstalled successfully!"
