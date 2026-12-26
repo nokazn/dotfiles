@@ -1,6 +1,6 @@
 ---
 name: me-keep-ai-doc-up-to-date
-description: Record policies and rules about AI behavior in documentation (CLAUDE.md or me- skills) so they carry over to future conversations. Use when the user gives instructions such as 「再発防止」「次回から〜しないように」「同じミスを繰り返さないように」「ルール化して」「ドキュメントに残して」「CLAUDE.md に書いて」「今後こう振る舞って」. Choose where to edit with the decision tree "topics confined to a specific domain/task go in a me- skill; general policies go in the CLAUDE.md at the appropriate level".
+description: Record policies and rules about AI behavior in documentation (CLAUDE.md, rules, or me- skills) so they carry over to future conversations. Use when the user gives instructions such as 「再発防止」「次回から〜しないように」「同じミスを繰り返さないように」「ルール化して」「ドキュメントに残して」「CLAUDE.md に書いて」「今後こう振る舞って」. Choose where to edit with the decision tree "conventions for specific file types go in a rule; topics confined to a specific domain/task go in a me- skill; general policies go in the CLAUDE.md at the appropriate level".
 ---
 
 # Keep AI Doc Up To Date
@@ -17,14 +17,17 @@ because they are then referenced reliably regardless of context.
 
 Apply the following in order, and choose the corresponding destination at the first match:
 
-1. **Is it confined to a specific domain, technology, or task?** (e.g. how to write CSS/Tailwind, shell script conventions, generating git commits, how to use a specific tool)
+1. **Is it a coding convention for specific file types?** (e.g. how to write CSS/Tailwind)
+   - Yes: edit or create `~/dotfiles/unix/.claude/rules/<name>.md` with the target globs in `paths`, and list a new file in `~/dotfiles/modules/files/files.txt`
+
+2. **Is it confined to a specific domain, technology, or task?** (e.g. shell script conventions, generating git commits, how to use a specific tool)
 
 - Yes:
    - If a matching `me-` skill already exists, edit that skill's SKILL.md
    - If no matching skill exists, propose creating a new `me-<domain>` skill to the user, and once they agree, prompt them to use the `skill-creator` skill
 - No: go to Step 2
 
-2. **Is it a general policy, workflow, or principle?** (e.g. re-reading before editing, documentation update policy, communication style)
+3. **Is it a general policy, workflow, or principle?** (e.g. re-reading before editing, documentation update policy, communication style)
    - Yes: edit the CLAUDE.md at the appropriate level (decided in Step 2)
 
 ### Step 2. Decide the CLAUDE.md level

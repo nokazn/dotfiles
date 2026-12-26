@@ -1,9 +1,9 @@
 ---
-name: me-css-guidelines
-description: Use when writing or reviewing CSS or Tailwind CSS code. Provides guidelines for layout, spacing, and class usage to avoid common pitfalls.
+paths:
+  - "**/*.{css,scss,sass,less,html,jsx,tsx,vue,svelte,astro}"
 ---
 
-# CSS Guidelines
+# CSS/Tailwind CSS
 
 ## Layout and spacing
 
