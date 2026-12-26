@@ -15,7 +15,7 @@
 .claude/skills/me-gh-create-pr
 .claude/skills/me-gh-sync-pr-conflicts
 .claude/skills/me-git-commits
-.claude/skills/me-git-worktree-cleanup
+.claude/skills/me-git-worktrees-cleanup
 .claude/skills/me-keep-ai-doc-up-to-date
 .claude/skills/me-review-fix-loop
 .claude/skills/me-shell-script

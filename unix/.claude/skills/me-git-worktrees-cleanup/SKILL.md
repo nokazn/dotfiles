@@ -1,9 +1,9 @@
 ---
-name: me-git-worktree-cleanup
+name: me-git-worktrees-cleanup
 description: Safely delete git worktrees whose branches are merged. Judge "merged" both by whether the branch is an ancestor of the default branch and by PR state (handles squash merges). Keep and report worktrees with uncommitted changes or unpushed commits. Use when asked 「マージ済みの worktree を消して」「worktree を掃除して」「使い終わった worktree を整理して」, or when you want to reduce worktrees as part of disk cleanup.
 ---
 
-# git-worktree-cleanup
+# git-worktrees-cleanup
 
 Delete only worktrees whose branch is merged and whose deletion loses nothing.
 Invoking this skill is itself the instruction to delete worktrees that meet the conditions. Do not delete those that do not; put them in the report.
