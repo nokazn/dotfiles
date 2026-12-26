@@ -75,11 +75,9 @@ apply/_inject-env: # Inject user environment
 apply/user: apply/_inject-env # Run `home-manager switch` for user environment (PROFILE=minimum|private|work)
 	$(SCRIPTS_DIR)/backup.sh ./modules/files/files.txt
 	if [[ $$(uname -r) =~ microsoft ]]; then \
-		source $(PATH_SCRIPT) && $(NIX) run --inputs-from . \
-			home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX)-wsl; \
+		source $(PATH_SCRIPT) && $(NIX) run .#home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX)-wsl; \
 	else \
-		source $(PATH_SCRIPT) && $(NIX) run --inputs-from . \
-			home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX); \
+		source $(PATH_SCRIPT) && $(NIX) run .#home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX); \
 	fi
 	@echo "✅ home-manager has been applied successfully! (profile: $(PROFILE))"
 
@@ -91,8 +89,7 @@ apply/darwin: apply/_inject-env # Run `nix-darwin switch` (PROFILE=minimum|priva
 	sudo chown $(id -nu):$(id -ng) /etc/nix-darwin
 	$(SCRIPTS_DIR)/backup.sh ./modules/files/files.txt --absolute
 	@source $(PATH_SCRIPT) && \
-	sudo $(NIX) run \
-		--inputs-from . nix-darwin#darwin-rebuild -- switch --flake .#$(HOST)$(PROFILE_SUFFIX) || \
+	sudo $(NIX) run .#darwin-rebuild -- switch --flake .#$(HOST)$(PROFILE_SUFFIX) || \
 	{ echo "❌ nix-darwin failed (profile: $(PROFILE))" >&2; exit 1; }
 	$(SCRIPTS_DIR)/writable-files.sh ./modules/files/files.txt
 	@echo "✅ nix-darwin has been applied successfully! (profile: $(PROFILE))"
