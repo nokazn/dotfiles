@@ -1,6 +1,7 @@
 ---
 name: me-tdd-loop
 description: Split the test writer and the implementer into separate agents (separate sessions on Desktop, subagents on CLI) and build a feature by repeating "write a failing test, then implement to make it pass" for each spec item. The tester writes tests from the spec alone without reading the implementation, and the implementer makes them pass without rewriting them, so the implementer's assumptions do not leak into the tests. Use for requests such as 「TDD で実装して」「テストと実装を分けて進めて」「テストファーストでループして」「仕様からテストを書いて実装させて」「blind test で作って」, or when you want to build a feature with a settled spec or ticket while locking it down with tests.
+argument-hint: "[--push]"
 ---
 
 # TDD loop
@@ -89,3 +90,7 @@ At the end, report the following to the user.
 - Remaining issues
 
 Before cleaning up sessions started on Desktop, ask the user whether they may be archived.
+
+## 5. Push and clean up (only with `--push`)
+
+If the arguments include `--push` and the whole test suite passes, push with `git push -u origin HEAD` (if the branch is the default branch or a protected branch, ask the user first). Then follow the `--pushed` procedure in `~/.claude/skills/me-cleanup/SKILL.md`. Read the file instead of invoking the skill, because it disables model invocation. This skill does not create PRs, so a worktree whose branch has no PR is kept and reported.

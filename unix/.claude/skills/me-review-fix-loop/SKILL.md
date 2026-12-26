@@ -1,6 +1,7 @@
 ---
 name: me-review-fix-loop
 description: Have another agent with no implementation context (a separate session on Desktop, a subagent on CLI) review your changes, verify and fix the findings, and request a re-review, looping until no serious findings remain. Start a new reviewer every round so it is not swayed by earlier reviews or the implementation history. After the loop, push, and if a PR exists, request a GitHub Copilot review and loop on fixing and pushing until no findings remain. Use for requests such as 「レビューと修正をループして」「指摘がなくなるまで直して」「別エージェントにレビューさせて直して」「PR を出す前にしっかりレビューして」「Copilot のレビューまで回して」「review-fix loop」, or when you want to settle changes before pushing or creating a PR. Not for addressing PR review comments left by humans.
+argument-hint: "[--push]"
 ---
 
 # Review-fix loop
@@ -107,3 +108,7 @@ This skill does not create PRs. At the end, report the following to the user.
 - What you did not verify
 
 Before cleaning up review sessions started on Desktop, ask the user whether they may be archived.
+
+## 7. Clean up (only with `--push`)
+
+If the arguments include `--push` and the branch was pushed in step 5, finally follow the `--pushed` procedure in `~/.claude/skills/me-cleanup/SKILL.md`. Read the file instead of invoking the skill, because it disables model invocation.
