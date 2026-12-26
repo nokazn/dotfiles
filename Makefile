@@ -58,9 +58,10 @@ install/langs: # Install languages by mise
 	source $(PATH_SCRIPT) && mise install
 
 .PHONY: uninstall/langs
-uninstall/langs: # Uninstall languages by proto & fnm
+uninstall/langs: # Uninstall languages by mise, proto & fnm
 	proto status --json | jq -r 'keys[]' | xargs -I {} zsh -c 'proto uninstall --yes {} || :'
 	fnm list | grep "v" | awk '{ print $$2 }' | xargs -I {} zsh -c 'fnm uninstall {} || :'
+	source $(PATH_SCRIPT) && mise uninstall --all --yes
 
 # packages ----------------------------------------------------------------------------------------------------
 
