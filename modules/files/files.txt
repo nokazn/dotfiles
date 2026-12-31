@@ -27,6 +27,7 @@
 .config/fcitx5/addon/fcitx-clipboard.conf
 .config/fcitx5/profile
 .config/gh/config.yml
+.config/ghostty
 .config/git/attributes
 .config/git/config.work
 .config/git/ignore
