@@ -32,8 +32,7 @@ keybind = ctrl+page_up=previous_tab
 keybind = ctrl+page_down=next_tab
 keybind = super+alt+arrow_left=previous_tab
 keybind = super+alt+arrow_right=next_tab
-keybind = super+shift+t=new_tab
-keybind = super+alt+1=new_tab
+keybind = super+t=new_tab
 keybind = super+shift+w=close_tab:this
 keybind = super+1=goto_tab:1
 keybind = super+2=goto_tab:2
@@ -44,15 +43,6 @@ keybind = super+6=goto_tab:6
 keybind = super+7=goto_tab:7
 keybind = super+8=goto_tab:8
 keybind = super+9=goto_tab:9
-keybind = super+f1=goto_tab:1
-keybind = super+f2=goto_tab:2
-keybind = super+f3=goto_tab:3
-keybind = super+f4=goto_tab:4
-keybind = super+f5=goto_tab:5
-keybind = super+f6=goto_tab:6
-keybind = super+f7=goto_tab:7
-keybind = super+f8=goto_tab:8
-keybind = super+f9=goto_tab:9
 
 # Pane
 # Ghostty matches the unshifted key, so shift+- covers both "_" (US) and "=" (JIS)
@@ -71,6 +61,11 @@ keybind = super+shift+x=close_surface
 keybind = super+f=start_search
 # `clear` also removes the default binding that closes the search
 keybind = performable:escape=end_search
+
+# Cursor
+# Without these, Ghostty includes cmd in the key sequence, which zsh does not bind to word movement
+keybind = super+ctrl+arrow_left=csi:1;5D
+keybind = super+ctrl+arrow_right=csi:1;5C
 
 # Debug
 keybind = super+shift+d=inspector:toggle
