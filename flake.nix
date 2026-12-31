@@ -7,6 +7,8 @@
     # In nixpkgs-unstale all packages are built for supported platforms including darwin
     # https://discourse.nixos.org/t/differences-between-nix-channels/13998/5
     nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-unstable";
+    # TODO: [NixOS/nixpkgs#607201, NixOS/nixpkgs#607394] Remove once colima (via gfxstream) and turbo build on the latest nixpkgs
+    nixpkgs-fallback.url = "github:nixos/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575";
     nix-darwin = {
       url = "github:lnl7/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
@@ -25,6 +27,7 @@
     {
       nixpkgs,
       nixpkgs-darwin,
+      nixpkgs-fallback,
       nix-darwin,
       home-manager,
       flake-utils,
@@ -49,6 +52,11 @@
         builtins.elem (pkg.pname or (nixpkgs.lib.getName pkg)) [
           "claude-code"
         ];
+      overlays = [
+        (_: prev: {
+          inherit (nixpkgs-fallback.legacyPackages.${prev.stdenv.hostPlatform.system}) colima turbo;
+        })
+      ];
       profiles = [
         "minimum"
         "private"
@@ -86,6 +94,7 @@
             let
               pkgs = import nixpkgs {
                 system = "x86_64-linux";
+                inherit overlays;
                 config.allowUnfreePredicate = allowUnfreePredicate;
               };
               overrides = import ./modules/overrides {
@@ -136,7 +145,7 @@
         let
           system = "aarch64-darwin";
           pkgs = import nixpkgs-darwin {
-            inherit system;
+            inherit system overlays;
             config.allowUnfreePredicate = allowUnfreePredicate;
           };
           overrides = import ./modules/overrides {
