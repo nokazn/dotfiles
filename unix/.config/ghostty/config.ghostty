@@ -1,3 +1,7 @@
+# Appearance
+background-opacity = 0.75
+background-blur = true
+
 # Key bindings ported from ../wezterm/wezterm.lua
 # Not portable, because Ghostty has no equivalent action:
 #   cmd+shift+space (copy mode), cmd+shift+s (quick select), cmd+shift+[ / ] (rotate panes),
