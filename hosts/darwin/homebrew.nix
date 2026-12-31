@@ -7,6 +7,7 @@
     "claude"
     "clipy"
     "firefox"
+    "ghostty"
     "google-chrome"
     "google-japanese-ime"
     "homebrew/cask/font-hackgen-nerd"
