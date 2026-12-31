@@ -62,5 +62,10 @@ keybind = super+f=start_search
 # `clear` also removes the default binding that closes the search
 keybind = performable:escape=end_search
 
+# Cursor
+# Without these, Ghostty includes cmd in the key sequence, which zsh does not bind to word movement
+keybind = super+ctrl+arrow_left=csi:1;5D
+keybind = super+ctrl+arrow_right=csi:1;5C
+
 # Debug
 keybind = super+shift+d=inspector:toggle
