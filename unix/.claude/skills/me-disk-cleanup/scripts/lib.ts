@@ -20,12 +20,12 @@ export const CATEGORIES = [
 
 export type Category = (typeof CATEGORIES)[number];
 
-/** report が出力する行の種類。`tmp-review` と `tmp-large` は `tmp` の report にだけ現れる */
+/** Row kinds that report outputs. `tmp-review` and `tmp-large` appear only in the `tmp` report */
 export type RowCategory = Category | "tmp-review" | "tmp-large";
 
 export type Row = {
   category: RowCategory;
-  /** サイズを事前に測れないものは null */
+  /** null when the size cannot be measured in advance */
   sizeInKilobytes: number | null;
   target: string;
   note: string;
@@ -84,7 +84,7 @@ export function formatKilobytes(kilobytes: number): string {
   return unitIndex === 0 ? `${Math.trunc(size)}${units[0]}` : `${size.toFixed(1)}${units[unitIndex]}`;
 }
 
-/** TSV の列: category, size_kb, size, target, note */
+/** TSV columns: category, size_kb, size, target, note */
 export function formatRow(row: Row): string {
   const size = row.sizeInKilobytes === null ? "-" : formatKilobytes(row.sizeInKilobytes);
   return [row.category, row.sizeInKilobytes ?? "-", size, row.target, row.note].join("\t");
@@ -94,7 +94,7 @@ export function cutoffTime(now: number, days: number): number {
   return now - days * DAY_IN_MILLISECONDS;
 }
 
-/** @param size docker の表記（例: `77.03MB`, `4.799GB`, `0B`）。docker は 1000 単位で表記する */
+/** @param size Size in docker notation (e.g. `77.03MB`, `4.799GB`, `0B`). docker uses units of 1000 */
 export function convertDockerSizeToKilobytes(size: string): number {
   const match = /^([0-9.]+)\s*([a-zA-Z]*)$/.exec(size.trim());
   if (match === null) {
@@ -106,7 +106,7 @@ export function convertDockerSizeToKilobytes(size: string): number {
 }
 
 /**
- * `docker system df -v` で `{{println <参照数> <サイズ>}}` を並べた出力から、参照数 0 のものを合計する
+ * Sums the entries with zero references in `docker system df -v` output listing `{{println <reference count> <size>}}`
  */
 export function sumUnreferencedDockerSizes(output: string): { count: number; totalKilobytes: number } {
   return output
@@ -122,14 +122,14 @@ export function sumUnreferencedDockerSizes(output: string): { count: number; tot
     );
 }
 
-/** @param output `docker system df --format '{{.Type}}\t{{.Size}}'` の出力 */
+/** @param output Output of `docker system df --format '{{.Type}}\t{{.Size}}'` */
 export function parseBuildCacheKilobytes(output: string): number {
   const line = output.split("\n").find((candidate) => candidate.startsWith("Build Cache\t"));
   const size = line?.split("\t")[1];
   return size === undefined ? 0 : convertDockerSizeToKilobytes(size);
 }
 
-/** @param output `lsof -nP -Fn` の出力 */
+/** @param output Output of `lsof -nP -Fn` */
 export function parseLsofNames(output: string): string[] {
   return output
     .split("\n")
@@ -138,8 +138,8 @@ export function parseLsofNames(output: string): string[] {
 }
 
 /**
- * 開かれているパスを、走査対象ルート直下のエントリ単位に畳む。
- * エントリごとに数万行の lsof 出力を照合すると tmp の走査だけで数分かかる
+ * Collapses open paths into the top-level entries of the scanned roots.
+ * Matching tens of thousands of lsof lines per entry makes the tmp scan alone take minutes
  */
 export function collapseOpenPathsToEntries(openPaths: Iterable<string>, roots: readonly string[]): Set<string> {
   const prefixes = roots.filter((root) => root !== "").map((root) => `${root}/`);
@@ -163,8 +163,8 @@ export function isProtectedTmpName(name: string): boolean {
 }
 
 /**
- * tmp 直下のエントリを分類する。
- * tmp: 古く安全に消せるもの / tmp-review: 古いが git の作業が残るもの / tmp-large: 新しいが大きいもの
+ * Classifies a top-level entry under tmp.
+ * tmp: old and safe to delete / tmp-review: old but holds remaining git work / tmp-large: recent but large
  */
 export function classifyTmpEntry(input: {
   hasRecentFile: boolean;
@@ -193,7 +193,7 @@ export function buildTmpRow(input: {
     : { category: "tmp-review", sizeInKilobytes, target: entry, note: gitRisk };
 }
 
-/** @param output `du -k` の出力（`<size>\t<path>` の行） */
+/** @param output Output of `du -k` (lines of `<size>\t<path>`) */
 export function parseDuOutput(output: string): DirectorySize[] {
   return output
     .split("\n")
@@ -202,7 +202,7 @@ export function parseDuOutput(output: string): DirectorySize[] {
     .map(([size, path]) => ({ sizeInKilobytes: Number(size), path }));
 }
 
-/** 子孫にも閾値超えがあるディレクトリは子孫側だけを残し、どこが大きいかを具体的に示す */
+/** For a directory with descendants also over the threshold, keeps only the descendants, to show concretely what is large */
 export function selectLargeLeafDirectories(directories: readonly DirectorySize[], minimumKilobytes: number): DirectorySize[] {
   const large = directories.filter((directory) => directory.sizeInKilobytes >= minimumKilobytes);
   return large

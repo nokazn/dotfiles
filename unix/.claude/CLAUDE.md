@@ -99,6 +99,7 @@ When receiving review feedback, verify each point technically before acting on i
 ## Git Workflows
 
 - Commit at each logical checkpoint without asking, following the `/me-git-commits` skill. If on the default branch, create a branch first.
+- Unless the project specifies otherwise, name branches `<type>/<ticket or issue ID>/<kebab-case description>`, using Conventional Commits types. Omit the ID segment when there is none (e.g. `feat/PJ-123/add-login`, `fix/uninstall-targets`).
 - Push to your own feature branches without asking. Confirm with the user before pushing to the default or a protected branch, force-pushing, or creating a PR.
 - Before pushing, run `/code-review low --fix` on the commits not yet pushed, and commit the fixes.
 - After pushing to a branch that has a PR, compare the PR title and body with the diff and update them with `gh pr edit` if they are stale

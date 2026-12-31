@@ -116,7 +116,7 @@
             }
           );
         in
-        nixpkgs.lib.listToAttrs (
+        builtins.listToAttrs (
           builtins.concatMap (
             profile:
             builtins.map (isWsl: generateConfiguration { inherit isWsl profile; }) [
@@ -171,7 +171,7 @@
             }
           );
         in
-        nixpkgs.lib.listToAttrs (builtins.map generateDarwinConfiguration profiles);
+        builtins.listToAttrs (builtins.map generateDarwinConfiguration profiles);
     }
     // (flake-utils.lib.eachDefaultSystem (
       system:
@@ -187,6 +187,22 @@
       in
       {
         packages = overrides // import ./modules/node/npm.nix { inherit pkgs; };
+        # `nix run --inputs-from .` ignores `follows` and fetches another nixpkgs pinned by each input's own lock file
+        apps =
+          if builtins.match ".*-darwin" system != null then
+            {
+              darwin-rebuild = {
+                type = "app";
+                program = "${nix-darwin.packages.${system}.darwin-rebuild}/bin/darwin-rebuild";
+              };
+            }
+          else
+            {
+              home-manager = {
+                type = "app";
+                program = "${home-manager.packages.${system}.home-manager}/bin/home-manager";
+              };
+            };
         devShells.default = pkgs.mkShell {
           buildInputs = with pkgs; [
             gnumake

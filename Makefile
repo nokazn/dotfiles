@@ -40,10 +40,11 @@ remove-tools/nix/user: _print-goodbye # Uninstall nix for user environment (See 
 	$(NIX) shell --inputs-from . home-manager \
 		--command sh -c "home-manager uninstall"
 	if [[ -f /nix/nix-installer ]]; then \
-		sudo /nix/nix-installer uninstall; \
+		sudo /nix/nix-installer uninstall && [[ ! -e /nix/nix-installer ]] || { echo "❌ Nix has not been uninstalled."; exit 1; }; \
 		rm -rf ~/{.nix-channels,.nix-defexpr,.nix-profile,.config/nixpkgs,.config/nix,.config/home-manager}; \
-	else
+	else \
 		echo "❌ nix-installer does not exist."; \
+		exit 1; \
 	fi
 	@echo "✅ Nix has been uninstalled successfully!"
 
@@ -58,9 +59,10 @@ install/langs: # Install languages by mise
 	source $(PATH_SCRIPT) && mise install
 
 .PHONY: uninstall/langs
-uninstall/langs: # Uninstall languages by proto & fnm
+uninstall/langs: # Uninstall languages by mise, proto & fnm
 	proto status --json | jq -r 'keys[]' | xargs -I {} zsh -c 'proto uninstall --yes {} || :'
 	fnm list | grep "v" | awk '{ print $$2 }' | xargs -I {} zsh -c 'fnm uninstall {} || :'
+	source $(PATH_SCRIPT) && mise uninstall --all --yes
 
 # packages ----------------------------------------------------------------------------------------------------
 
@@ -73,11 +75,9 @@ apply/_inject-env: # Inject user environment
 apply/user: apply/_inject-env # Run `home-manager switch` for user environment (PROFILE=minimum|private|work)
 	$(SCRIPTS_DIR)/backup.sh ./modules/files/files.txt
 	if [[ $$(uname -r) =~ microsoft ]]; then \
-		source $(PATH_SCRIPT) && $(NIX) run --inputs-from . \
-			home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX)-wsl; \
+		source $(PATH_SCRIPT) && $(NIX) run .#home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX)-wsl; \
 	else \
-		source $(PATH_SCRIPT) && $(NIX) run --inputs-from . \
-			home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX); \
+		source $(PATH_SCRIPT) && $(NIX) run .#home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX); \
 	fi
 	@echo "✅ home-manager has been applied successfully! (profile: $(PROFILE))"
 
@@ -89,8 +89,7 @@ apply/darwin: apply/_inject-env # Run `nix-darwin switch` (PROFILE=minimum|priva
 	sudo chown $(id -nu):$(id -ng) /etc/nix-darwin
 	$(SCRIPTS_DIR)/backup.sh ./modules/files/files.txt --absolute
 	@source $(PATH_SCRIPT) && \
-	sudo $(NIX) run \
-		--inputs-from . nix-darwin#darwin-rebuild -- switch --flake .#$(HOST)$(PROFILE_SUFFIX) || \
+	sudo $(NIX) run .#darwin-rebuild -- switch --flake .#$(HOST)$(PROFILE_SUFFIX) || \
 	{ echo "❌ nix-darwin failed (profile: $(PROFILE))" >&2; exit 1; }
 	$(SCRIPTS_DIR)/writable-files.sh ./modules/files/files.txt
 	@echo "✅ nix-darwin has been applied successfully! (profile: $(PROFILE))"
