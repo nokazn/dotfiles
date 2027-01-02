@@ -47,159 +47,6 @@ function code() {
 	fi
 }
 
-#
-# Docker
-#
-
-# Nginx
-NGINX_CONTAINER="nginx"
-unset NGINX_CONTAINER
-NGINX_PORT=8080
-unset NGINX_PORT
-
-# Run nginx in Docker.
-function docker-nginx() {
-	docker run -d --name "${NGINX_CONTAINER}" -p "${NGINX_PORT}:80" nginx
-	echo "✅ Running nginx at port ${NGINX_PORT} in '${NGINX_CONTAINER}' container."
-}
-
-# Remove nginx in Docker.
-function docker-nginx-rm() {
-	docker stop "${NGINX_CONTAINER}"
-	echo "✅ Removed '${NGINX_CONTAINER}' container."
-}
-
-# PostgresQL
-POSTGRESQL_CONTAINER="postgresql"
-unset POSTGRESQL_CONTAINER
-POSTGRESQL_PORT=5432
-unset POSTGRESQL_PORT
-
-# Run PostgreSQL in Docker.
-function docker-postgresql() {
-	docker run --rm -d \
-		--name "${POSTGRESQL_CONTAINER}" \
-		-e POSTGRES_PASSWORD=password \
-		-p "${POSTGRESQL_CONTAINER}:${POSTGRESQL_CONTAINER}" \
-		-v postgres-tmp:/var/lib/postgresql/data \
-		postgres:12-alpine
-	echo "✅ Running PostgreSQL at port ${POSTGRESQL_PORT} in '${POSTGRESQL_CONTAINER}' container. You can connect by executing 'psql -h localhost -p 5432 -U postgres'."
-}
-
-# Run PostgreSQL in Docker.
-function docker-postgresql-rm() {
-	docker stop "${POSTGRESQL_CONTAINER}"
-	echo "✅ Removed '${POSTGRESQL_CONTAINER}' container."
-}
-
-# MySQL
-MYSQL_CONTAINER="mysql"
-unset MYSQL_CONTAINER
-MYSQL_NETWORK="mysql-network"
-unset MYSQL_NETWORK
-MYSQL_PORT=3306
-unset MYSQL_PORT
-
-# Run MySQL in Docker/
-function docker-mysql() {
-	docker network create "${MYSQL_NETWORK}"
-	docker run -d --rm \
-		--name "${MYSQL_CONTAINER}" \
-		--network "${MYSQL_NETWORK}" \
-		-e MYSQL_ROOT_PASSWORD=password \
-		-p "${MYSQL_PORT}:${MYSQL_PORT}" \
-		-v mysql-tmp-data:/var/lib/mysql \
-		-v mysql-tmp-log:/var/log/mysql \
-		mysql:5.7
-	echo "✅ Running MySQL at port ${MYSQL_PORT} in '${MYSQL_CONTAINER}' container."
-}
-
-# Remove MySql container.
-function docker-mysql-rm() {
-	docker stop "${MYSQL_CONTAINER}"
-	docker network rm "${MYSQL_NETWORK}"
-	echo "✅ Removed '${MYSQL_CONTAINER}' container."
-}
-
-# Redis
-REDIS_CONTAINER="redis"
-unset REDIS_CONTAINER
-REDIS_NETWORK=redis-"network"
-unset REDIS_NETWORK
-REDIS_PORT=6379
-unset REDIS_PORT
-
-# Run Redis in Docker.
-function docker-redis() {
-	docker network create "${REDIS_NETWORK}"
-	docker run -d --rm \
-		--name "${REDIS_CONTAINER}" \
-		--network "${REDIS_NETWORK}" \
-		-p "${REDIS_PORT}:${REDIS_PORT}" \
-		-v redis-tmp:/data \
-		redis:6.0.10-alpine \
-		redis-server --appendonly yes
-	echo "✅ Running Redis at port ${REDIS_PORT} in '${REDIS_CONTAINER}' container."
-}
-
-# Remove Redis container.
-function docker-redis-rm() {
-	docker stop "${REDIS_CONTAINER}"
-	docker network rm "${REDIS_NETWORK}"
-	echo "✅ Removed '${REDIS_CONTAINER}' container."
-}
-
-# Memcached
-MEMCACHED_CONTAINER="memcached"
-unset MEMCACHED_CONTAINER
-MEMCACHED_NETWORK="memcached-network"
-unset MEMCACHED_NETWORK
-MEMCACHED_PORT=11121
-unset MEMCACHED_PORT
-
-# Run Memcached in Docker.
-function docker-memcached() {
-	docker network create "${MEMCACHED_NETWORK}"
-	docker run -d --rm \
-		--name "${MEMCACHED_CONTAINER}" \
-		--network "${MEMCACHED_NETWORK}" \
-		-p "${MEMCACHED_PORT}:${MEMCACHED_PORT}" \
-		memcached:1.6-alpine
-	echo "✅ Running Memcached at port ${MEMCACHED_PORT} in '${MEMCACHED_CONTAINER}' container."
-}
-
-# Remove Memcached container.
-function docker-memcached-rm() {
-	docker stop "${MEMCACHED_CONTAINER}"
-	docker network rm "${MEMCACHED_NETWORK}"
-	echo "✅ Removed '${MEMCACHED_CONTAINER}' container."
-}
-
-# Wordpress
-WORKDPRESS_CONTAINER="wordpress"
-unset WORKDPRESS_CONTAINER
-WORKDPRESS_PORT=8080
-unset WORKDPRESS_PORT
-
-# Run Wordpress & MySQL in Docker.
-function docker-wordpress() {
-	docker-mysql
-	docker run -d --rm --name "${WORKDPRESS_CONTAINER}" \
-		--network "${MYSQL_NETWORK}" \
-		-e WORDPRESS_DB_PASSWORD=password \
-		-e WORDPRESS_DB_HOST="localhost" \
-		-p "${WORKDPRESS_PORT}:80" \
-		wordpress
-	echo "✅ Running Wordpress at port ${WORKDPRESS_PORT} in '${WORKDPRESS_CONTAINER}' container."
-}
-
-# Run Wordpress & MySQL in Docker.
-function docker-wordpress-rm() {
-	docker stop "${WORKDPRESS_CONTAINER}"
-	echo "✅ Removed '${WORKDPRESS_CONTAINER}' container."
-	docker-mysql-rm
-}
-
 # Remove all untagged images.
 function docker-rmi-untagged-images() {
 	docker rmi "$(docker images -f "dangling=true" -q --no-trunc)"
@@ -210,40 +57,46 @@ function docker-rmi-untagged-images() {
 #
 
 function fgsw() {
-	local -r branch="$(git branch -vv | grep -v '^\s*\*' | fzf -q "$1")"
-	git switch "$(awk '{print $1}' <<<"${branch}")"
+	# Not using {1} directly: worktree-checked-out branches prefix the line with "+", pushing the branch name to {2}
+	local -r branch="$(git branch -vv | grep -v '^\s*\*' | fzf -q "$1" --preview 'b={1}; [[ "$b" == "+" ]] && b={2}; git lg --color=always "$b"')"
+	if [[ -n "${branch}" ]]; then
+		git switch "$(awk '{print $1}' <<<"${branch}")"
+	fi
 }
 
 function fgswa() {
-	local -r branch="$(git branch -vva | grep -v '^\s*\*' | fzf -q "$1")"
-	git switch "$(awk '{print $1}' <<<"${branch}")"
-}
-
-function fgbrr() {
-	git fetch
-	local -r branch="$(git branch -vva --remotes --color=always --color=always | grep -v HEAD | fzf -q "$1" --ansi)"
+	# Not using {1} directly: worktree-checked-out branches prefix the line with "+", pushing the branch name to {2}
+	local -r branch="$(git branch -vva | grep -v '^\s*\*' | grep -E -v '/HEAD$' | fzf -q "$1" --preview 'b={1}; [[ "$b" == "+" ]] && b={2}; git lg --color=always "$b"')"
 	if [[ -n "${branch}" ]]; then
-		local -r remote_branch="$(awk '{print $1}' <<<"${branch}")"
-		git branch "$(sed -E 's/^[^\/]+\/(.+)$/\1/' <<<"${remote_branch}")" "${remote_branch}"
+		local -r name="$(awk '{print $1}' <<<"${branch}" | sed -E 's/^remotes\/(origin|upstream)\///')"
+		git switch "${name}"
 	fi
 }
 
 function fgswr() {
 	git fetch
-	local -r branch="$(git branch -vva --remotes --color=always --color=always | grep -v HEAD | fzf -q "$1" --ansi)"
+	local -r branch="$(git branch -vva --remotes --color=always --color=always | grep -E -v '/HEAD$' | fzf -q "$1" --ansi --preview 'git lg --color=always {1}')"
 	if [[ -n "${branch}" ]]; then
 		git switch "$(awk '{print $1}' <<<"${branch}" | sed -E 's/^[^\/]+\/(.+)$/\1/')"
 	fi
 }
 
+function fgwtsw() {
+	local -r line="$(git worktree list | fzf -q "$1" --preview 'git lg --color=always {3//[]/}')"
+	if [[ -n "${line}" ]]; then
+		cd "$(awk '{print $1}' <<<"${line}")" || return 1
+	fi
+}
+
 function fgshow() {
-	git log --graph --branches --pretty=default --color=always |
+	git lg |
 		fzf -q "$1" \
 			--ansi \
 			--no-sort \
 			--reverse \
 			--tiebreak=index \
 			--bind=ctrl-s:toggle-sort \
+			--preview 'git show --color=always $(grep -o "[a-f0-9]\{7,\}" <<< {} | head -1)' \
 			--bind "ctrl-m:execute:
 				(grep -o '[a-f0-9]\{7\}' \
 					| head -1 \
@@ -254,17 +107,62 @@ function fgshow() {
 				EOF"
 }
 
+function fglog() {
+	local -r target="${1:-.}"
+	git log --oneline --follow --color=always -- "${target}" |
+		fzf --ansi \
+			--no-sort \
+			--reverse \
+			--tiebreak=index \
+			--preview 'git show --color=always {1} -- "'"${target}"'"' \
+			--bind "ctrl-m:execute:
+				git show --color=always {1} -- '${target}' | less -R"
+}
+
+function frg() {
+	local -r query="${1:-}"
+	local -ra selected=($(
+		: | fzf --multi \
+			--disabled \
+			--query "${query}" \
+			--delimiter '\t' \
+			--bind "change:reload:rg --line-number --no-heading --color=never {q} | awk -F: '{printf \"%-40s\t%s\n\", \$1\":\" \$2, substr(\$0, index(\$0,\$3))}' || true" \
+			--preview 'f=$(echo {1} | sed "s/:[0-9]*$//"); n=$(echo {1} | grep -o "[0-9]*$"); n=${n:-1}; bat --color=always --highlight-line "$n" --line-range "$(( n > 5 ? n - 5 : 1 )):$(( n + 5 ))" "$f"' |
+			awk -F'\t' '{print $1}'
+	))
+	if [[ ${#selected[@]} -gt 0 ]]; then
+		printf '%s\n' "${selected[@]}"
+	fi
+}
+
 function falias() {
 	aliases | fzf -q "$1"
 }
 
+# @param {string} - search pattern
+# @param {string} - search root (default: current directory)
+# @param {...string} - fd options
 function _fd() {
+	local -a home_excludes=()
+	if [[ "${OSTYPE}" == darwin* ]] && [[ "${2:-.}" -ef "${HOME}" ]]; then
+		home_excludes=(
+			--exclude 'Library'
+			--exclude 'Applications'
+			--exclude 'Google Drive'
+			--exclude '/Documents'
+			--exclude '/Movies'
+			--exclude '/Music'
+			--exclude '/Pictures'
+		)
+	fi
 	fd \
 		--maxdepth 5 \
-		--exclude 'Library/' \
-		--exclude 'Applications/' \
-		--exclude 'Google Drive/' \
+		"${home_excludes[@]}" \
 		"$@"
+}
+
+function ffd() {
+	_fd "" | fzf -q "$1" --preview 'if [ -d {} ]; then tree -L 3 -C {} | head -100; else bat --color=always {}; fi'
 }
 
 function fcd() {
@@ -278,7 +176,7 @@ function fcd() {
 
 function ffcd() {
 	local -r dir="$(
-		_fd "" ~ -t d | fzf -q "$1"
+		_fd "" ~ -t d | fzf -q "$1" --preview 'if [ -d {} ]; then tree -L 3 -C {} | head -100; else bat --color=always {}; fi'
 	)"
 	if [[ -n "${dir}" ]] && [[ -d "${dir}" ]]; then
 		cd "${dir}" || return 1
@@ -287,7 +185,7 @@ function ffcd() {
 
 function ffcode() {
 	local keyword
-	if [[ ! "$1" =~ ^- ]]; then
+	if [[ -n "$1" ]] && [[ ! "$1" =~ ^- ]]; then
 		keyword="$1"
 		shift
 	fi
@@ -298,7 +196,7 @@ function ffcode() {
 			--exclude '[mM]usic/' \
 			--exclude '[pP]ictures/' \
 			--exclude '[mM]ovies/' |
-			fzf -q "$keyword"
+			fzf -q "$keyword" --preview 'if [ -d {} ]; then tree -L 3 -C {} | head -100; else bat --color=always {}; fi'
 	)"
 	if [[ -n "${dir}" ]] && [[ -d "${dir}" ]]; then
 		code "${dir}" "$@"
@@ -307,11 +205,11 @@ function ffcode() {
 
 function fvim() {
 	local keyword
-	if [[ ! "$1" =~ ^- ]]; then
+	if [[ -n "$1" ]] && [[ ! "$1" =~ ^- ]]; then
 		keyword="$1"
 		shift
 	fi
-	local -r file="$(_fd --hidden | fzf -q "$keyword")"
+	local -r file="$(_fd --hidden | fzf -q "$keyword" --preview 'if [ -d {} ]; then tree -L 3 -C {} | head -100; else bat --color=always {}; fi')"
 	if [[ -e "${file}" ]]; then
 		vim "${file}" "$@"
 	fi
@@ -319,12 +217,12 @@ function fvim() {
 
 function fbroot() {
 	local keyword
-	if [[ ! "$1" =~ ^- ]]; then
+	if [[ -n "$1" ]] && [[ ! "$1" =~ ^- ]]; then
 		keyword="$1"
 		shift
 	fi
 	local -r dir="$(
-		_fd -t d "" "${1:-.}" | fzf -q "$2"
+		_fd "" "${1:-.}" -t d | fzf -q "$2"
 	)"
 	if [[ -n "${dir}" ]] && [[ -d "${dir}" ]]; then
 		broot "${dir}" "$@"
@@ -333,7 +231,7 @@ function fbroot() {
 
 function ffbroot() {
 	local keyword
-	if [[ ! "$1" =~ ^- ]]; then
+	if [[ -n "$1" ]] && [[ ! "$1" =~ ^- ]]; then
 		keyword="$1"
 		shift
 	fi
@@ -356,7 +254,7 @@ function apt-list() {
 
 # Show apt packages installed/uninstalled history.
 function apt-history() {
-	# tee でプロセス置換して、+ (緑) の場合と - (赤) の場合で色を分け、標準出力を捨��る
+	# tee でプロセス置換して、+ (緑) の場合と - (赤) の場合で色を分け、標準出力を捨������������る
 	grep -e "install" -e "remove" </var/log/apt/history.log |
 		sed -E -e "s/^.*apt(-get)?(\s--?\S+)*\s(install|remove)(\s--?\S+)*\s/\3:/" |
 		sed -E -e "s/(^|\s)--?\S+//g" -e "s/install:/+ /" -e "s/remove:/- /" |
@@ -473,10 +371,15 @@ function touchp() {
 }
 
 function deprecate() {
-	local -r source_file="$1"
-	if [[ ! -f "${source_file}" ]]; then
-		echo "❌ source file ${source_file} does not exist."
-		exit 1
+	local -r source="$1"
+	local -r destination="${destination_base_dir%/}/${source}"
+	if [[ -f "${source}" ]]; then
+		mkdir -p "$(dirname "${destination}")"
+	elif [[ -d "${source}" ]]; then
+		mkdir -p "${destination}"
+	else
+		echo "❌ source ${source} is not a file or directory."
+		return 1
 	fi
 
 	local -r destination_base_dir="${2:-deprecated}"
@@ -484,9 +387,15 @@ function deprecate() {
 		mkdir -p "${destination_base_dir}"
 	fi
 
-	local -r destination_file="${destination_base_dir%/}/${source_file}"
-	if [[ ! -d $(dirname "${destination_file}") ]]; then
-		mkdir -p "/${destination_file}"
-	fi
-	cp -v "${source_file}" "${destination_file}"
+	cp -r -v "${source}" "${destination}"
 }
+
+#
+# work
+#
+
+# Sourced at runtime because flakes cannot read git-ignored files, and this repository is public
+if [[ -r "${HOME}/dotfiles/unix/.aliases.work.sh" ]]; then
+	# shellcheck source=/dev/null
+	source "${HOME}/dotfiles/unix/.aliases.work.sh"
+fi

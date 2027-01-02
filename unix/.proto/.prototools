@@ -1,0 +1,6 @@
+[tools.node]
+bundled-npm = true
+
+[settings]
+auto-install = true
+auto-clean = true

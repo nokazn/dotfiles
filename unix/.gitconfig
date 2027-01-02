@@ -14,6 +14,8 @@
 	pager = delta
 	excludesFile = ~/.config/git/ignore
 	attributesFile = ~/.config/git/attributes
+	# macOSでもファイル・ディレクトリ名をcase sensitiveにする
+	ignorecase = false
 
 [diff]
 	external = difft
@@ -43,8 +45,8 @@
 	follow = true
 
 [pretty]
-	default = "format:%C(yellow)%h%Creset%C(red)%d%Creset %C(white)%s%Creset %C(green)- [%an] %C(cyan)(%cr)%Creset"
-	bold = "format:%C(yellow)%h%Creset%C(red)%d%Creset %C(white bold)%s%Creset %C(green)- %an %C(cyan)(%cr)%Creset"
+	default = "format:%C(yellow)%h%Creset %C(white)%s%Creset%C(red)%d%Creset %C(green)- [%an] %C(cyan)(%cr)%Creset"
+	bold = "format:%C(yellow)%h%Creset %C(white bold)%s%Creset%C(red)%d%Creset %C(green)- %an %C(cyan)(%cr)%Creset"
 
 [branch]
   sort = -committerdate
@@ -69,6 +71,8 @@
 [alias]
 	a = add
 	aa = !git add -u && git add . && git status --show-stash
+	asnap = "!f() { find \"$(git rev-parse --show-toplevel)\" -type f | grep -E '/(src|tests?|specs?|stories)/.*\\.(snap|png|jpe?g)$' | xargs git add -- 2>/dev/null; git status --show-stash; }; f"  # src,test,tests,spec,specs,stories配下のスナップショット/VRT画像ファイルをadd
+	ac = "!f() { git diff --name-only --diff-filter=U | while read -r file; do if grep -qE '^(<<<<<<<|=======|>>>>>>>)' \"$file\" 2>/dev/null; then echo \"❌ $file still has conflict markers\"; exit 1; fi; git add \"$file\"; done; }; f"  # コンフリクトファイルをadd（マーカー残っていたらエラー）
 	alias = config --get-regexp alias.*
 	allclean = clean -df
 	amend = !git commit -m \"$(git log --format="%s" -n 1)\" --amend
@@ -89,8 +93,15 @@
 	cll = "clone --filter=blob:none --filter=tree:1 --depth=100"
 	clgh = "!f() { if [[ \"$1\" =~ .+/.+ ]]; then target=\"$1\"; shift; else target=\"$1/$2\"; shift 2; fi; git clone git@github.com:\"${target}\" \"$@\"; }; f"
 	cm = commit -m
+	branch-id = "!git symbolic-ref --short HEAD | awk -F/ -v user=\"$(whoami)\" '{ i = NF - 1; if ($i == user) i--; if (i > 0 && $i ~ /[0-9]/) print ($i ~ /^[0-9]+$/ ? \"Refs #\" : \"\") $i }'"  # ブランチ名の説明の直前の部分（ユーザー名は読み飛ばす）を、数字を含む場合だけ ID として出力する
+	cmb = "!f() { msg=\"$1\"; shift; git commit \"$@\" -m \"$msg\" -m \"$(git branch-id)\"; }; f"  # コミットメッセージの末尾にブランチ名の ID を付与
+	cm-copilot = "!f() { DIFF=$(git diff --cached); COMMITMSG=$(copilot -p \"Generate ONLY a one-line Git commit message in English  using Conventional Commits format. Start with one of these prefixes: feat:, fix:, build:, chore:, ci:, docs:, style:, refactor:, perf:, test:. If the diff contains any bug fix, use fix:. If the diff contains any new or modified feature, use feat:. Based on this diff:\n\n${DIFF}\n\nOutput ONLY the commit summary line, no explanation, no markdown.\" --available-tools \"\" -s 2>/dev/null | head -1); git commit -m \"$COMMITMSG\" -e \"$@\"; }; f"
+	cm-claude = "!f() { DIFF=$(git diff --cached); COMMITMSG=$(claude --model haiku --no-session-persistence -p \"Generate ONLY a one-line Git commit message in English using Conventional Commits format. Start with one of these prefixes: feat:, fix:, build:, chore:, ci:, docs:, style:, refactor:, perf:, test:. If the diff contains any bug fix, use fix:. If the diff contains any new or modified feature, use feat:. Based on this diff:\n\n${DIFF}\n\nOutput ONLY the commit summary line, no explanation, no markdown.\" 2>/dev/null | head -1); git commit -m \"$COMMITMSG\" -e \"$@\"; }; f"
+	cmb-copilot = "!f() { DIFF=$(git diff --cached); COMMITMSG=$(copilot -p \"Generate ONLY a one-line Git commit message in English  using Conventional Commits format. Start with one of these prefixes: feat:, fix:, build:, chore:, ci:, docs:, style:, refactor:, perf:, test:. Based on this diff:\n\n${DIFF}\n\nOutput ONLY the commit summary line, no explanation, no markdown.\" --available-tools \"\" -s 2>/dev/null | head -1); git commit -m \"$COMMITMSG\" -m \"$(git branch-id)\" -e \"$@\"; }; f"
+	cmb-claude = "!f() { DIFF=$(git diff --cached); COMMITMSG=$(claude --model haiku --no-session-persistence -p \"Generate ONLY a one-line Git commit message in English using Conventional Commits format. Start with one of these prefixes: feat:, fix:, build:, chore:, ci:, docs:, style:, refactor:, perf:, test:. Based on this diff:\n\n${DIFF}\n\nOutput ONLY the commit summary line, no explanation, no markdown.\" 2>/dev/null | head -1); git commit -m \"$COMMITMSG\" -m \"$(git branch-id)\" -e \"$@\"; }; f"
 	cp = cherry-pick
 	d = diff
+	diff-default = diff --no-ext-diff
 	d1 = diff HEAD~1 HEAD
 	d2 = diff HEAD~2 HEAD
 	d3 = diff HEAD~3 HEAD
@@ -101,19 +112,24 @@
 	dl = diff --stat
 	dlc = diff --stat --cached
 	exact-amend = !git commit -m \"$(git log --format="%s" -n 1)\" --date="$(git log --format="%cd" -n 1)" --amend
-	l = log --stat --pretty=bold
+	f = fetch
+	l = log --stat --pretty=bold --format=%B
 	ld = "!f() { git log --oneline --no-merges $1..$2; }; f"  # commit diff from $1 to $2
 	ld-remote = "!f() { local branch="$1"; if [[ -z "$branch" ]]; then branch="$(git symbolic-ref --short HEAD)"; fi; git log --oneline --no-merges "origin/$branch..$branch"; }; f"  # commit diff from $1 to $2
-	lg = log --graph --branches --pretty=default  # graph
+	lg = log --graph --pretty=default --color=always  # graph
+	lga = log --graph --pretty=default --color=always --branches  # graph
 	ll = log --numstat --decorate --pretty=bold  # line number status
 	ln = log --name-status --pretty=bold  # name status
 	lp = log --pretty  # pretty
 	ls = log --oneline --pretty=default  # --oneline option
 	ls-pr = log --pretty=format:\"- %s (%h)\" --reverse
-	ls1 = log --oneline --pretty=default -n 1
+	lf = "!git log --name-only --pretty=format: "
 	ls2 = log --oneline --pretty=default -n 2
 	ls3 = log --oneline --pretty=default -n 3
 	ls-files-untracked = ls-files --others --exclude-standard
+	m = merge
+	mo = "!f() { git merge origin/$1; }; f"
+	mo-1 = !git merge origin/$(git rev-parse --abbrev-ref @{-1})  # 前のブランチのoriginをマージする
 	openpr = "!f() { gh pr view \"$(git log --merges --reverse --oneline --ancestry-path $1.."$(gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name')" | grep 'Merge pull request' | head -1 | awk '{ print $5 }' )\" --web; }; f"
 	parent-branches = !git show-branch | grep '*' | grep -v "$(git symbolic-ref --short HEAD)" | awk -F'[]~^[]' '{print $2}' | uniq # https://qiita.com/upinetree/items/0b74b08b64442f0a89b9
 	pl = !git pull origin $(git symbolic-ref --short HEAD)  # 同名のリモートブランチの内容を現在のブランチに取り込む
@@ -125,6 +141,7 @@
 	psf = !git push --force-with-lease origin $(git symbolic-ref --short HEAD)  # ローカルの ref が最新でなければ失敗させる
 	reamend = reset --soft HEAD@{1}
 	reb = rebase
+	rebi = rebase -i
 	rebi1 = rebase -i HEAD~
 	rebi2 = rebase -i HEAD~~
 	rebi3 = rebase -i HEAD~3
@@ -142,12 +159,18 @@
 	res = restore
 	s = status --show-stash
 	sh = show --ext-diff
+	sm = submodule
+	smu = submodule update --init --recursive  # 親リポジトリが記録しているコミットに実体を合わせる。clone・worktree作成直後やブランチ切り替え後の追従用
+	smur = submodule update --remote  # submoduleをリモート追跡ブランチの先端まで進める。親のポインタが動くので add + commit が必要
 	ss = status --show-stash -s
 	st = stash
 	stm = stash -m
 	stp = stash -p
 	stu = stash -u --keep-index  # untracked のファイルも退避させる
 	sw = switch
+	sw-shift = "!f() { delta=\"$1\"; branch=\"$(git symbolic-ref --short HEAD)\"; number=\"$(echo \"$branch\" | sed -nE 's/.*-0*([0-9]+)$/\\1/p')\"; if [ -z \"$number\" ]; then echo \"❌ Branch '$branch' has no trailing number.\"; exit 1; fi; target=\"$((number + delta))\"; if [ \"$target\" -lt 1 ]; then echo \"❌ Branch number $target is out of range (must be >= 1).\"; exit 1; fi; git switch \"${branch%-*}-$target\"; }; f"  # 現在のブランチ名末尾の数値を $1 だけずらしたブランチに switch する
+	sw-prev = "!git sw-shift -1"  # some-branch-2 -> some-branch-1
+	sw-next = "!git sw-shift 1"  # some-branch-1 -> some-branch-2
 	swc = "!f() { if [[ -z $2 ]]; then echo "❌ No parent branch specified."; exit 1; fi; git switch -c $1 $2; }; f"  # 親ブランチの指定がなければ実行させない
 	swc-tmp = "!f() { git switch -c $(git symbolic-ref --short HEAD)-tmp-"$(hostname)" HEAD; }; f"
 	swc-increment = "!f() { git switch -c $(git symbolic-ref --short HEAD | awk '{sub(/-[0-9]+$/, sprintf(\"-%d\", substr($0, match($0, /[0-9]+$/)) + 1)); print}' | sed -E -e 's/([^0-9])$/\\1-2/') HEAD; }; f"

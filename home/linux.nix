@@ -1,9 +1,17 @@
-{ pkgs, lib, nix, meta, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  nix,
+  meta,
+  overrides,
+  ...
+}:
 
 let
   args = { inherit pkgs lib meta; };
   nixPackages = import ../modules/packages args;
-  extraNodePackages = builtins.attrValues (import ../modules/node { inherit pkgs; });
+  npmPackages = builtins.attrValues (import ../modules/node/npm.nix { inherit pkgs; });
 in
 {
   home = {
@@ -25,9 +33,9 @@ in
     shellAliases = import ../modules/shellAliases.nix { inherit meta; };
 
     # nix packages
-    packages = nixPackages ++ extraNodePackages;
+    packages = nixPackages ++ npmPackages ++ overrides;
     # dotfiles in home directory
-    file = import ../modules/files args;
+    file = import ../modules/files (args // { inherit config; });
   };
 
   news = {

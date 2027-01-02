@@ -1,16 +1,16 @@
 { pkgs, ... }:
 
+let
+  enableOptional = false;
+in
 with pkgs;
 [
-  aws-mfa # Manage AWS MFA Security Credentials
   aws-vault # A vault for securely storing and accessing AWS credentials in development environments
   awscli2
-  google-cloud-sdk
-  heroku
-  netlify-cli
-  nodePackages.vercel
+  cf # Command-line interface for the Cloudflare API and Workers
 ]
-++ lib.optionals (!stdenv.isDarwin) [
-  # TODO: Avoid build failure on Linux
-  # wrangler # A CLI tool designed for folks who are interested in using Cloudflare Workers
+# Kept out by default because each pulls in a large closure on every nixpkgs update
+++ lib.optionals enableOptional [
+  aws-mfa # Manage AWS MFA Security Credentials
+  google-cloud-sdk
 ]

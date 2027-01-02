@@ -1,7 +1,24 @@
 # /etc/bash.bashrc
 # /etc/bashrc
+# /etc/zshenv
 .aws/config
-.bash-it/custom/bobby2/bobby2.theme.bash
+.claude/CLAUDE.md
+.claude/scripts/status-line.sh
+.claude/hooks/notify.sh
+.claude/rules/css.md
+.claude/rules/javascript-typescript.md
+.claude/rules/shell-script.md
+.claude/skills/me-cleanup
+.claude/skills/me-disk-cleanup
+.claude/skills/me-gh-address-pr-comments
+.claude/skills/me-gh-code-review
+.claude/skills/me-gh-create-pr
+.claude/skills/me-gh-sync-pr-conflicts
+.claude/skills/me-git-commits
+.claude/skills/me-git-worktrees-cleanup
+.claude/skills/me-keep-ai-doc-up-to-date
+.claude/skills/me-review-fix-loop
+.claude/skills/me-tdd-loop
 .config/bat/config
 .config/broot/conf.hjson
 .config/Code/User/keybindings.json
@@ -9,40 +26,40 @@
 .config/fcitx5/addon/fcitx-clipboard.conf
 .config/fcitx5/profile
 .config/gh/config.yml
+.config/ghostty
 .config/git/attributes
 .config/git/config.work
 .config/git/ignore
-.config/home-manager
 .config/htop/htoprc
-.config/latte/custom.layout.latte
 .config/lazygit/config.yml
-.config/neofetch/config.conf
 .config/nix
+.config/pnpm/config.yaml
 .config/sampler/config.yml
 .config/tmux/cpu-usage.sh
 .config/tmux/memory-usage.sh
+.config/uv/uv.toml
 .config/wezterm
+.config/zed/keymap.json
+.config/zed/settings.json
+.proto/.prototools
 .ssh/config
-.asdfrc
 # .bashrc
 # .bash_profile
+.bunfig.toml
 .curlrc
 .gitconfig
 .npmrc
 .path.sh
 .prettierrc.json
-.prototools
 # .profile
-.tool-versions
-.xprofile
-.yarnrc
+.yarnrc.yml
 # .zlogin
 # .zlogout
 # .zpreztorc
 # .zprofile
 # .zshenv
 # .zshrc
+AGENTS.md
 Library/Application Support/Code/User/keybindings.json
 Library/Application Support/Code/User/settings.json
 biome.jsonc
-salias.toml

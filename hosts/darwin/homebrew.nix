@@ -1,34 +1,41 @@
-{ ... }:
-
+{ meta, ... }:
 {
   enable = true;
   casks = [
-    "adobe-acrobat-reader"
     "alfred"
     "battery"
-    "bluesnooze"
+    "claude"
     "clipy"
-    "discord"
-    "docker"
     "firefox"
+    "ghostty"
     "google-chrome"
-    "google-drive"
+    "google-japanese-ime"
     "homebrew/cask/font-hackgen-nerd"
     "homebrew/cask/font-hackgen"
-    "iterm2"
     "karabiner-elements"
     "keepassxc"
-    "keybase"
     "keycastr"
-    "lastfm"
     "logi-options+"
     "notion"
+    "rectangle"
     "slack"
     "spotify"
-    "todoist"
     "visual-studio-code"
     "wezterm"
     "zed"
-    "zoom"
-  ];
+  ]
+  ++ (
+    if meta.profile == "private" then
+      [
+        "bluesnooze"
+        "discord"
+        "google-drive"
+        "keybase"
+        "lastfm"
+        "todoist-app"
+        "zoom"
+      ]
+    else
+      [ ]
+  );
 }

@@ -1,11 +1,23 @@
-{ pkgs, lib, nix, meta, ... }:
+{
+  pkgs,
+  lib,
+  nix,
+  meta,
+  overrides,
+  ...
+}:
 
 let
   args = { inherit pkgs lib meta; };
   nixPackages = import ../modules/packages args;
-  extraNodePackages = builtins.attrValues (import ../modules/node { inherit pkgs; });
+  npmPackages = builtins.attrValues (import ../modules/node/npm.nix { inherit pkgs; });
 in
+{ config, ... }:
 {
+  imports = [
+    ../modules/services/colima.nix
+  ];
+
   home = {
     # This value determines the Home Manager release that your
     # configuration is compatible with. This helps avoid breakage
@@ -23,9 +35,9 @@ in
     shellAliases = import ../modules/shellAliases.nix { inherit meta; };
 
     # nix packages
-    packages = nixPackages ++ extraNodePackages;
+    packages = nixPackages ++ npmPackages ++ overrides;
     # dotfiles in home directory
-    file = import ../modules/files args;
+    file = import ../modules/files (args // { inherit config; });
   };
 
   programs = import ../programs args;

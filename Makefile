@@ -7,15 +7,17 @@ NIX := nix --extra-experimental-features 'nix-command flakes'
 SHELL_FILES := $(shell find . -type f | grep -E -e "\.sh$$" -e "\.bash(_aliases|_profile|rc)")
 NIX_FILES := $(shell find . -type f | grep -e "\.nix$$")
 HOST := $(shell if command -v scutil > /dev/null; then scutil --get LocalHostName; else hostname; fi)
+PROFILE ?= minimum
+PROFILE_SUFFIX := $(if $(filter minimum,$(PROFILE)),,-$(PROFILE))
 .DEFAULT_GOAL := help
 
 # init ----------------------------------------------------------------------------------------------------
 
 .PHONY: init/user
-init/user: add-tools/nix apply/user install/proto-langs # Set up all languages & packages for user environment
+init/user: add-tools/nix apply/user install/langs # Set up all languages & packages for user environment
 
 .PHONY: init/darwin
-init/darwin: add-tools/nix apply/darwin install/proto-langs # Set up all languages & packages for dawrin
+init/darwin: add-tools/homebrew add-tools/nix apply/darwin install/langs # Set up all languages & packages for darwin
 
 # tools ----------------------------------------------------------------------------------------------------
 
@@ -24,71 +26,43 @@ add-tools/nix: _print-airplane # Install nix
 	@if type "nix" >/dev/null 2>&1; then \
 		echo "✅ Nix is already installed."; \
 	else \
-		curl -L https://nixos.org/nix/install | bash; \
+		curl -fsSL https://install.determinate.systems/nix | sudo sh -s -- install; \
+		source $(PATH_SCRIPT); \
 		echo "✅ Nix has been installed successfully!"; \
 	fi
 
-.PHONY: add-tools/wsl-hello-sudo
-add-tools/wsl-hello-sudo: _print-airplane # Add WSL-Hello-sudo
-	$(SCRIPTS_DIR)/add-wsl-sudo-hello.sh
+.PHONY: add-tools/homebrew
+add-tools/homebrew: _print-airplane # Add Homebrew
+	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 .PHONY: remove-tools/nix/user
 remove-tools/nix/user: _print-goodbye # Uninstall nix for user environment (See https://nixos.org/manual/nix/stable/installation/uninstall.html#uninstalling-nix)
-	$(NIX) shell github:nix-community/home-manager/release-24.05 \
+	$(NIX) shell --inputs-from . home-manager \
 		--command sh -c "home-manager uninstall"
-	rm -rf ~/{.nix-channels,.nix-defexpr,.nix-profile,.config/nixpkgs,.config/nix,.config/home-manager}
-	sudo rm -rf /nix /etc/profiles/per-users
+	if [[ -f /nix/nix-installer ]]; then \
+		sudo /nix/nix-installer uninstall && [[ ! -e /nix/nix-installer ]] || { echo "❌ Nix has not been uninstalled."; exit 1; }; \
+		rm -rf ~/{.nix-channels,.nix-defexpr,.nix-profile,.config/nixpkgs,.config/nix,.config/home-manager}; \
+	else \
+		echo "❌ nix-installer does not exist."; \
+		exit 1; \
+	fi
 	@echo "✅ Nix has been uninstalled successfully!"
 
-.PHONY: ls
+.PHONY: remove-tools/nix/darwin
 remove-tools/nix/darwin: _print-goodbye # Uninstall nix for darwin (See https://nixos.org/manual/nix/stable/installation/uninstall.html#macos)
 	$(SCRIPTS_DIR)/remove-nix-darwin.sh
 
-.PHONY: remove-tools/wsl-hello-sudo
-remove-tools/wsl-hello-sudo: _print-goodbye # Remove WSL-Hello-sudo
-	if [[ -f ~/Downloads/wsl-hello-sudo/uninstall.sh ]]; then \
-		~/Downloads/wsl-hello-sudo/uninstall.sh; \
-		rm -rf ~/Downloads/wsl-hello-sudo; \
-	fi
-	@echo "✅ WSL-Hello-sudo has been uninstalled successfully!"
-
-.PHONY: _add-tools/bash-it
-_add-tools/bash-it: _print-airplane # (Deprecated) Add bash-it
-	rm -rf ~/.bash-it
-	git clone --depth=1 https://github.com/Bash-it/bash-it.git ~/.bash-it
-# keep your .bashrc and append bash-it templates at the end
-	yes | ~/.bash-it/install.sh
-	@echo "✅ bash-it has been installed successfully!"
-
-.PHONY: remove-tools/bash-it
-_remove-tools/bash-it: _print-goodbye # (Deprecated) Remove bash-it
-	rm -rf ~/.bash-it
-	@echo "✅ bash-it has been uninstalled successfully!"
-
 # languages ----------------------------------------------------------------------------------------------------
 
-.PHONY: install/proto-langs
-install/proto-langs: # Install languages by proto
-	source $(PATH_SCRIPT) && proto use
+.PHONY: install/langs
+install/langs: # Install languages by mise
+	source $(PATH_SCRIPT) && mise install
 
-.PHONY: uninstall/proto-langs
-uninstall/proto-langs: # Uninstall languages by proto
-	proto uninstall node || : && \
-		proto uninstall yarn || : && \
-		proto uninstall pnpm || : && \
-		proto uninstall terraform
-
-.PHONY: _install/asdf-langs
-_install/asdf-langs: # Install languages by asdf
-	mkdir -p ~/.asdf
-	$(SCRIPTS_DIR)/asdf/install.sh nodejs node || :
-	$(SCRIPTS_DIR)/asdf/install.sh yarn || :
-	$(SCRIPTS_DIR)/asdf/install.sh pnpm || :
-	$(SCRIPTS_DIR)/asdf/install.sh terraform || :
-
-.PHONY: _uninstall/asdf-langs
-_uninstall/asdf-langs: # Uninstall languages by asdf
-	$(SCRIPTS_DIR)/asdf/uninstall.sh
+.PHONY: uninstall/langs
+uninstall/langs: # Uninstall languages by mise, proto & fnm
+	proto status --json | jq -r 'keys[]' | xargs -I {} zsh -c 'proto uninstall --yes {} || :'
+	fnm list | grep "v" | awk '{ print $$2 }' | xargs -I {} zsh -c 'fnm uninstall {} || :'
+	source $(PATH_SCRIPT) && mise uninstall --all --yes
 
 # packages ----------------------------------------------------------------------------------------------------
 
@@ -98,54 +72,46 @@ apply/_inject-env: # Inject user environment
 	perl -pi -e 's/"\$${HOST}"/"$(HOST)"/g' ./flake.nix;
 
 .PHONY: apply/user
-apply/user: apply/_inject-env # Run `home-manager switch` for user environment
+apply/user: apply/_inject-env # Run `home-manager switch` for user environment (PROFILE=minimum|private|work)
 	$(SCRIPTS_DIR)/backup.sh ./modules/files/files.txt
 	if [[ $$(uname -r) =~ microsoft ]]; then \
-		source $(PATH_SCRIPT) && $(NIX) run \
-			home-manager -- switch --flake .#"\"$${USER}-wsl"\"; \
+		source $(PATH_SCRIPT) && $(NIX) run .#home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX)-wsl; \
 	else \
-		source $(PATH_SCRIPT) && $(NIX) run \
-			home-manager -- switch --flake .; \
+		source $(PATH_SCRIPT) && $(NIX) run .#home-manager -- switch --flake .#$${USER}$(PROFILE_SUFFIX); \
 	fi
-	@echo "✅ home-manager has been applied successfully!"
+	@echo "✅ home-manager has been applied successfully! (profile: $(PROFILE))"
 
 .PHONY: apply/darwin
-apply/darwin: apply/_inject-env # Run `nix-darwin switch`
+# https://github.com/nix-darwin/nix-darwin/blob/e04a388232d9a6ba56967ce5b53a8a6f713cdfcf/README.md#getting-started
+# https://github.com/nix-darwin/nix-darwin/issues/1330#issuecomment-2654133042
+apply/darwin: apply/_inject-env # Run `nix-darwin switch` (PROFILE=minimum|private|work)
+	sudo mkdir -p /etc/nix-darwin
+	sudo chown $(id -nu):$(id -ng) /etc/nix-darwin
 	$(SCRIPTS_DIR)/backup.sh ./modules/files/files.txt --absolute
-	source $(PATH_SCRIPT) && $(NIX) run \
-		nix-darwin -- switch --flake .; \
+	@source $(PATH_SCRIPT) && \
+	sudo $(NIX) run .#darwin-rebuild -- switch --flake .#$(HOST)$(PROFILE_SUFFIX) || \
+	{ echo "❌ nix-darwin failed (profile: $(PROFILE))" >&2; exit 1; }
 	$(SCRIPTS_DIR)/writable-files.sh ./modules/files/files.txt
-	@echo "✅ nix-darwin has been applied successfully!"
-
-.PHONY: apply/windows
-apply/windows: # Make symbolic links to dotfiles & back up original files if exists in Windows
-	$(SCRIPTS_DIR)/apply/windows.sh
-
-.PHONY: _apply/unix
-_apply/unix: # (Deprecated) Make symbolic links to dotfiles & back up original files if exists
-	$(SCRIPTS_DIR)/apply/unix.sh
-
-.PHONY: restore/windows
-restore/windows: # Restore backed-up files of dotfiles in Windows
-	$(SCRIPTS_DIR)/restore/windows.sh
-
-.PHONY: _restore/unix
-_restore/unix: # (Deprecated) Restore backed-up files of dotfiles
-	$(SCRIPTS_DIR)/restore/unix.sh
+	@echo "✅ nix-darwin has been applied successfully! (profile: $(PROFILE))"
 
 # update ----------------------------------------------------------------------------------------------------
 
 .PHONY: update/nix
 update/nix: # Update Nix package manager
-	nix-channel --update && nix upgrade-nix
+	sudo determinate-nixd upgrade
 	nix flake update
 
-.PHONY: update/npm-packages-list
-update/npm-packages-list: # Generate Nix packages list for npm packages
-	cd ./modules/node; \
-	nix-shell -p nodePackages.node2nix \
-    -p nixfmt \
-    --command 'node2nix -i ./packages.json -o ./packages.nix --nodejs-18 && find . -type f | grep -e "\.nix$$" | xargs nixfmt' && exit
+.PHONY: install/skills
+install/skills: # Install agent skills globally
+	bash scripts/install-skills.sh
+
+.PHONY: update/claude-code
+update/claude-code: # Update claude-code to the latest version
+	bash scripts/update-claude-code.sh
+
+.PHONY: update/npm-packages
+update/npm-packages: # Update npm packages defined in modules/node/npm.nix to the latest versions
+	bash scripts/update-npm-packages.sh
 
 .PHONY: update/vscode-settings/darwin
 update/vscode-settings/darwin: # Update VSCode settings.json & keybindings.json for Darwin

@@ -215,6 +215,8 @@ lib-cov
 # Nuxt generate
 dist
 
+.playwright-cli/
+
 # vuepress build output
 .vuepress/dist
 
@@ -229,3 +231,5 @@ debug
 # Python
 lib/python*
 bin
+
+.claude/settings.local.json

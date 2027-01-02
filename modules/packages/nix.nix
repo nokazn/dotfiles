@@ -1,10 +1,13 @@
 { pkgs, ... }:
-with pkgs; [
+with pkgs;
+[
   alejandra
   nil
-  nixfmt-rfc-style
+  nix-prefetch-git
+  nix-update
+  nixfmt
   nixpkgs-lint
   nixpkgs-review
-  nix-prefetch-git
   nurl
+  vulnix
 ]

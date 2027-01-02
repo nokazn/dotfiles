@@ -164,12 +164,13 @@ local defaukt_key_bindings = {
     action = wezterm.action.ResetFontSize
   },
   {
-    key = ";",
-    mods = utils.merge_mods_with_commands("SHIFT"),
-    action = wezterm.action.DecreaseFontSize
+    key = "=",
+    mods = utils.merge_mods_with_commands(),
+    action = wezterm.action.IncreaseFontSize
   },
+  -- JIS keyboard: "^" is at the same physical position as "=" on US keyboard
   {
-    key = ";",
+    key = "^",
     mods = utils.merge_mods_with_commands(),
     action = wezterm.action.IncreaseFontSize
   },
@@ -304,7 +305,7 @@ return {
   use_ime = true,
 
   -- window
-  window_background_opacity = 0.90,
+  window_background_opacity = 0.75,
   window_padding = {
     left = 2,
     right = 2,

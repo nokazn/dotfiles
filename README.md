@@ -2,14 +2,12 @@
 
 [![CI](https://github.com/nokazn/dotfiles/actions/workflows/static-check.yml/badge.svg?branch=main)](https://github.com/nokazn/dotfiles/actions/workflows/static-check.yml)
 
-[![screenshot](./docs/img/arch-linux.jpg)](./docs/img/arch-linux.jpg)
-
 ## Installation
 
 ```sh
 # Generate SSH key (and then need to register public key to GitHub)
 $ mkdir -p ~/.ssh/github.com && \
-  ssh-keygen -t rsa -b 4096 -C nokazn@gmail.com -f ~/.ssh/github.com/id_rsa -N "" && \
+  ssh-keygen -t ed25519 -C nokazn@gmail.com -f ~/.ssh/github.com/id_rsa -N "" && \
   cat ~/.ssh/github.com/id_rsa.pub
 $ curl https://raw.githubusercontent.com/nokazn/dotfiles/main/unix/.ssh/config > ~/.ssh/config
 $ ssh -T github.com
@@ -38,7 +36,7 @@ $ sudo pacman -Syu && sudo pacman -S base base-devel vi vim git make wget openss
 
 - `add-tools/nix` - add Nix
 - `apply/user` - run `home-manager switch`
-- `install/proto-langs` - install some languages & tools by proto
+- `install/langs` - install languages by mise
 
 ```sh
 $ git clone git@github.com:nokazn/dotfiles ~/dotfiles
@@ -46,16 +44,21 @@ $ cd ~/dotfiles
 
 # Install all development tools & language runtime
 $ make init/user
-# For WSL environment (optional)
-$ make apply/windows
 ```
 
-install apps for Windows
+### For Windows
+
+Files under `windows/` are managed by [chezmoi](https://github.com/twpayne/chezmoi) (`.chezmoiroot` points to `windows`).
 
 ```powershell
-# After running `apply/windows` in WSL environment, run the following script in powershell
+winget install twpayne.chezmoi
+chezmoi init --apply <path to this repository>
+
+# Install apps
 .\.scripts\apply.ps1
 ```
+
+`windows/wsl/wsl.conf` is copied to `/etc/wsl.conf` in WSL on `chezmoi apply` when it changes. Run `wsl --shutdown` afterwards to apply it.
 
 Install apps for Linux
 
@@ -69,7 +72,7 @@ Install apps for Linux
 
 - `add-tools/nix` - add Nix
 - `apply/darwin` - run `nix-darwin switch`
-- `install/proto-langs` - install some languages & tools by proto
+- `install/langs` - install languages by mise
 
 ```sh
 $ git clone git@github.com:nokazn/dotfiles ~/dotfiles
@@ -77,6 +80,15 @@ $ cd ~/dotfiles
 
 # Install all development tools & language runtime & homebrew apps
 $ make init/darwin
+```
+
+### For Claude Code on the web
+
+Set the following as the setup script of the cloud environment. It copies `AGENTS.md` and the files under `.claude/` listed in `modules/files/files.txt` to the home directory.
+
+```sh
+git clone --depth 1 https://github.com/nokazn/dotfiles ~/dotfiles
+~/dotfiles/scripts/setup-cloud.sh
 ```
 
 ## Configuration
@@ -87,21 +99,6 @@ $ make init/darwin
 # `chshs` is an alias for `chsh -s`
 $ chshs zsh
 ```
-
-### Set up wsl-hello-sudo (optional)
-
-```bash
-# Add wsl-hello-sudo
-$ make add-tools/wsl-hello-sudo
-```
-
-After installing wsl-hello-sudo, you need to modify `/etc/pam.d/sudo`.
-
-```diff
-+ auth  sufficient pam_wsl_hello.so
-```
-
-See [wsl-hello-sudo document for configuration](https://github.com/nullpo-head/WSL-Hello-sudo#configuration) for details.
 
 ### Set up sudo with Touch ID for macOS
 

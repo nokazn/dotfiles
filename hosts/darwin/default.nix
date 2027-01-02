@@ -1,6 +1,9 @@
 { meta, pkgs, ... }:
 
 {
+  # Disable nix-darwin's Nix management to avoid conflict with Determinate.
+  nix.enable = false;
+
   users.users = {
     ${meta.user.name} = {
       home = "/Users/${meta.user.name}";
@@ -8,13 +11,11 @@
     };
   };
 
-  homebrew = if meta.isCi then { } else import ./homebrew.nix { };
-
-  # For compatibility for lecacy Nix build uiser group ID by nix-darwin
-  ids.gids.nixbld = 30000;
+  homebrew = if meta.isCi then { } else import ./homebrew.nix { inherit meta; };
 
   system = {
     stateVersion = 5;
+    primaryUser = meta.user.name;
     defaults = import ./system.nix { };
   };
 }

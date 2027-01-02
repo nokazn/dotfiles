@@ -205,6 +205,17 @@
     },
     "when": "terminalFocus && !terminalTextSelected"
   },
+  // Copy & paste in terminal
+  {
+    "key": "cmd+shift+c",
+    "command": "workbench.action.terminal.copySelection",
+    "when": "terminalFocus"
+  },
+  {
+    "key": "cmd+shift+v",
+    "command": "workbench.action.terminal.paste",
+    "when": "terminalFocus"
+  },
   // Split terminal
   {
     "key": "cmd+shift+\\",
