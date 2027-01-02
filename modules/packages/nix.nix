@@ -9,4 +9,5 @@ with pkgs;
   nixpkgs-lint
   nixpkgs-review
   nurl
+  vulnix
 ]
