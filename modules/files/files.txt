@@ -7,6 +7,7 @@
 .claude/hooks/notify.sh
 .claude/rules/css.md
 .claude/rules/javascript-typescript.md
+.claude/rules/shell-script.md
 .claude/skills/me-cleanup
 .claude/skills/me-disk-cleanup
 .claude/skills/me-gh-address-pr-comments
@@ -17,7 +18,6 @@
 .claude/skills/me-git-worktrees-cleanup
 .claude/skills/me-keep-ai-doc-up-to-date
 .claude/skills/me-review-fix-loop
-.claude/skills/me-shell-script
 .claude/skills/me-tdd-loop
 .config/bat/config
 .config/broot/conf.hjson
