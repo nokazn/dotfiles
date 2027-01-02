@@ -86,7 +86,7 @@ $ make init/darwin
 
 ### For Claude Code on the web
 
-Set the following as the setup script of the cloud environment. It copies the files under `.claude/` listed in `modules/files/files.txt` to the home directory.
+Set the following as the setup script of the cloud environment. It copies `AGENTS.md` and the files under `.claude/` listed in `modules/files/files.txt` to the home directory.
 
 ```sh
 git clone --depth 1 https://github.com/nokazn/dotfiles ~/dotfiles

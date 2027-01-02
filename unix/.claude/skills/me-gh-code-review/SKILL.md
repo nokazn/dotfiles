@@ -29,7 +29,7 @@ gh api user --jq .login                            # your own login name
 
 For each change in the diff, check in this order: bugs, consistency with the spec, security, UI/UX, conventions, maintainability.
 If the repository has conventions (`CLAUDE.md`, `CONTRIBUTING.md`, lint config, skills such as `tcj-*-coding-guidelines`), use them as the standard.
-Decide whether to report a bug using the classification in "Code review" in `~/.claude/AGENTS.md`. Do not add bugs outside the reporting criteria to the draft; tell the user about them as a supplementary note in step 4.
+Decide whether to report a bug using the classification in "Code review" in `~/AGENTS.md`. Do not add bugs outside the reporting criteria to the draft; tell the user about them as a supplementary note in step 4.
 
 Pick one label per finding (`security` is added on top). Write the comment body as follows.
 

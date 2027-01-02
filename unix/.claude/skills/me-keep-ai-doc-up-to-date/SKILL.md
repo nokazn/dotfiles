@@ -40,8 +40,8 @@ Walk up the parent directories from the current working directory, and decide in
    - If the project has no `CLAUDE.md` yet and the rule should be kept as a project-specific rule, create one at the project root
 
 2. **Is it common to all projects?**
-   - Edit the actual file: `~/dotfiles/unix/.claude/AGENTS.md` (`CLAUDE.md` next to it only imports this file)
-   - `~/.claude/AGENTS.md` is a symlink managed by Nix home-manager (pointing into the Nix store), so **do not edit it directly** (it is read-only and is overwritten on rebuild)
+   - Edit the actual file: `~/dotfiles/unix/AGENTS.md`. Put rules that only apply to Claude in `~/dotfiles/unix/.claude/CLAUDE.md`, which imports it
+   - `~/AGENTS.md` is a symlink managed by Nix home-manager (pointing into the Nix store), so **do not edit it directly** (it is read-only and is overwritten on rebuild)
    - After editing, home-manager may need to be re-applied for the change to reach the symlink target. Tell the user
 
 ## Notes on editing

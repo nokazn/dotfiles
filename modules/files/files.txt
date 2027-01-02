@@ -2,7 +2,6 @@
 # /etc/bashrc
 # /etc/zshenv
 .aws/config
-.claude/AGENTS.md
 .claude/CLAUDE.md
 .claude/scripts/status-line.sh
 .claude/hooks/notify.sh
@@ -60,6 +59,7 @@
 # .zprofile
 # .zshenv
 # .zshrc
+AGENTS.md
 Library/Application Support/Code/User/keybindings.json
 Library/Application Support/Code/User/settings.json
 biome.jsonc
