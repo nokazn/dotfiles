@@ -59,6 +59,7 @@
 # .zprofile
 # .zshenv
 # .zshrc
+AGENTS.md
 Library/Application Support/Code/User/keybindings.json
 Library/Application Support/Code/User/settings.json
 biome.jsonc
