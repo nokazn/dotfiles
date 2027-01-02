@@ -78,8 +78,8 @@
 	amend = !git commit -m \"$(git log --format="%s" -n 1)\" --amend
 	amend-author = !git commit -m \"$(git log --format="%s" -n 1)\" --author=\"$(git config --get user.name) <$(git config --get user.email)>\" --amend
 	br = branch
-	br-clean = "!f() { git branch --merged | grep -v -E '\\*|develop|main|master' | xargs git branch -d; }; f"  # マージ済みのブランチを削除
-	br-clean-all = "!f() { git branch --merged | grep -v -E '\\*|develop|main|master' | xargs git branch -d; git fetch --prune; }; f"
+	br-clean = "!f() { git branch --merged | grep -v -E '^[*+]|develop|main|master' | xargs git branch -d; }; f"  # マージ済みのブランチを削除
+	br-clean-all = "!git br-clean; git fetch --prune"
 	br-clean-remote = fetch --prune
 	br-clean-tmp = "!f() { git branch | grep -E 'tmp' | xargs git branch -D; }; f"
 	brcontains = "branch --contain"
