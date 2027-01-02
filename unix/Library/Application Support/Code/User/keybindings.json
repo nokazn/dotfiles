@@ -233,22 +233,11 @@
     "command": "workbench.action.terminal.focusNextPane",
     "when": "terminalFocus"
   },
-  // Copy in terminal also with shift
-  {
-    "key": "cmd+shift+c",
-    "command": "workbench.action.terminal.copySelection",
-    "when": "terminalFocus && terminalTextSelected"
-  },
+  // Keep cmd+shift+c only for copying in terminal
   {
     "key": "shift+cmd+c",
     "command": "-workbench.action.terminal.openNativeConsole",
     "when": "!terminalFocus"
-  },
-  // Paste in terminal also with shift
-  {
-    "key": "cmd+shift+v",
-    "command": "workbench.action.terminal.paste",
-    "when": "terminalFocus"
   },
   // Git
   {
