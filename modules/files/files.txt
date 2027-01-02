@@ -2,6 +2,7 @@
 # /etc/bashrc
 # /etc/zshenv
 .aws/config
+.claude/AGENTS.md
 .claude/CLAUDE.md
 .claude/scripts/status-line.sh
 .claude/hooks/notify.sh
