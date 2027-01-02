@@ -233,6 +233,12 @@
     "command": "workbench.action.terminal.focusNextPane",
     "when": "terminalFocus"
   },
+  // Keep cmd+shift+c only for copying in terminal
+  {
+    "key": "shift+cmd+c",
+    "command": "-workbench.action.terminal.openNativeConsole",
+    "when": "!terminalFocus"
+  },
   // Git
   {
     "key": "alt+shift+g",
@@ -240,6 +246,10 @@
     "when": "workbench.scm.active"
   },
   // Copilot
+  {
+    "key": "shift+alt+c",
+    "command": "workbench.panel.chat.view.copilot.focus"
+  },
   {
     "key": "shift+cmd+i",
     "command": "-workbench.action.chat.openEditSession"
